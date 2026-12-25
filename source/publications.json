@@ -1,0 +1,300 @@
+{
+ "checked": "2026-12-25",
+ "papers": [
+  {
+   "id": "3201471",
+   "title": "Lepton Precision Experiments as Probes of New Physics",
+   "date": "2026-08",
+   "authors": [
+    [
+     "D. Rocha",
+     true
+    ]
+   ],
+   "doi": "10.6082/efeky-m8h64",
+   "where": "Ph.D. thesis, University of Chicago (2026)"
+  },
+  {
+   "id": "3182205",
+   "title": "Probing the Cosmic Axion Background via Axion-Photon Conversion in Filaments",
+   "date": "2026-07-20",
+   "authors": [
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "M. J. Baldwin",
+     false
+    ]
+   ],
+   "arxiv": "2607.18372"
+  },
+  {
+   "id": "3143474",
+   "title": "Primordial Neutron Stars",
+   "date": "2026-04-09",
+   "authors": [
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "H. Xiao",
+     false
+    ]
+   ],
+   "arxiv": "2604.08651"
+  },
+  {
+   "id": "3079126",
+   "title": "Filling the Gap: Hunting for Vector Bosons at the MUonE Experiment with Displaced Decay Signature",
+   "date": "2025-11-05",
+   "authors": [
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "I. R. Wang",
+     false
+    ]
+   ],
+   "arxiv": "2511.03222",
+   "doi": "10.1007/JHEP03(2026)190",
+   "where": "JHEP 03 (2026) 190"
+  },
+  {
+   "id": "3076730",
+   "title": "The Price of a Large Electron Yukawa Modification",
+   "date": "2025-11-04",
+   "authors": [
+    [
+     "L. Allwicher",
+     false
+    ],
+    [
+     "M. McCullough",
+     false
+    ],
+    [
+     "S. Renner",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "B. Smith",
+     false
+    ]
+   ],
+   "arxiv": "2511.02642",
+   "doi": "10.1007/JHEP03(2026)201",
+   "where": "JHEP 03 (2026) 201"
+  },
+  {
+   "id": "2955820",
+   "title": "Gamma-Rays and Gravitational Waves from Inelastic Higgs Portal Dark Matter",
+   "date": "2025-07-30",
+   "authors": [
+    [
+     "D. Hooper",
+     false
+    ],
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "S. Roy",
+     false
+    ]
+   ],
+   "arxiv": "2507.22975",
+   "doi": "10.1103/4vqv-vmxz",
+   "where": "Phys. Rev. D 113 (2026) 115009"
+  },
+  {
+   "id": "2840874",
+   "title": "Machine-Learning Analysis of Radiative Decays to Dark Matter at the LHC",
+   "date": "2024-10-17",
+   "authors": [
+    [
+     "E. Arganda",
+     false
+    ],
+    [
+     "M. Carena",
+     false
+    ],
+    [
+     "M. de los Rios",
+     false
+    ],
+    [
+     "A. D. Perez",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "R. M. Sandá Seoane",
+     false
+    ],
+    [
+     "C. E. M. Wagner",
+     false
+    ]
+   ],
+   "arxiv": "2410.13799",
+   "doi": "10.1007/JHEP07(2025)014",
+   "where": "JHEP 07 (2025) 014"
+  },
+  {
+   "id": "2824182",
+   "title": "Discovering Dark Matter with the MUonE Experiment",
+   "date": "2024-08-30",
+   "authors": [
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "I. R. Wang",
+     false
+    ]
+   ],
+   "arxiv": "2409.00170",
+   "doi": "10.1103/PhysRevLett.134.161801",
+   "where": "Phys. Rev. Lett. 134 (2025) 161801"
+  },
+  {
+   "id": "2809965",
+   "title": "The Non-Relativistic Effective Field Theory Of Dark Matter-Electron Interactions",
+   "date": "2024-07-19",
+   "authors": [
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "T. Trickle",
+     false
+    ]
+   ],
+   "arxiv": "2407.14598",
+   "doi": "10.1007/JHEP03(2025)165",
+   "where": "JHEP 03 (2025) 165"
+  },
+  {
+   "id": "2724232",
+   "title": "New $\\mu$ Forces From $\\nu_\\mu$ Sources",
+   "date": "2023-11-17",
+   "authors": [
+    [
+     "C. Cesarotti",
+     false
+    ],
+    [
+     "Y. Kahn",
+     false
+    ],
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "J. Spitz",
+     false
+    ]
+   ],
+   "arxiv": "2311.10829",
+   "doi": "10.1103/PhysRevD.110.055032",
+   "where": "Phys. Rev. D 110 (2024) 055032"
+  },
+  {
+   "id": "2638386",
+   "title": "Lighting up the LHC with Dark Matter",
+   "date": "2023-03-02",
+   "authors": [
+    [
+     "S. Baum",
+     false
+    ],
+    [
+     "M. Carena",
+     false
+    ],
+    [
+     "T. Ou",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "N. R. Shah",
+     false
+    ],
+    [
+     "C. E. M. Wagner",
+     false
+    ]
+   ],
+   "arxiv": "2303.01523",
+   "doi": "10.1007/JHEP11(2023)037",
+   "where": "JHEP 11 (2023) 037"
+  },
+  {
+   "id": "2165209",
+   "title": "Freezing In Vector Dark Matter Through Magnetic Dipole Interactions",
+   "date": "2022-10-12",
+   "authors": [
+    [
+     "G. Krnjaic",
+     false
+    ],
+    [
+     "D. Rocha",
+     true
+    ],
+    [
+     "A. Sokolenko",
+     false
+    ]
+   ],
+   "arxiv": "2210.06487",
+   "doi": "10.1103/PhysRevD.108.035047",
+   "where": "Phys. Rev. D 108 (2023) 035047"
+  }
+ ]
+}

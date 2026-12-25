@@ -1,0 +1,5 @@
+# One talk per line, newest first:  date | title | kind of talk, event, place
+# Lines that start with # are ignored.
+August 21, 2025 | The Price of a Large Electron Yukawa | Conference Talk, SUSY Conference, UC Santa Cruz
+May 2025 | Higgs Yukawa Measurements at the LHC in the 2HDM | Conference Talk, Pheno Conference, University of Pittsburgh
+September 1, 2023 | Searching for Scalars at Neutrino Facilities | Invited Seminar, Department of Physics, University of Genoa

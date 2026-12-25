@@ -1,0 +1,14 @@
+# Addresses of the old site, and where they lead now
+/about/ /
+/about.html /
+/sitemap/ /
+/publications.html /publications/
+/publication/2023-01-01-Freezing-in-vector-dark-matter-through-magnetic-dipole-interactions /publications/
+/publication/2023-01-01-Lighting-up-the-LHC-with-Dark-Matter /publications/
+/publication/2024-01-01-New-ensuremathmu-forces-from-ensuremathnuensuremathmu-sources /publications/
+/publication/2025-01-01-Discovering-Dark-Matter-with-the-MUonE-Experiment /publications/
+/publication/2025-01-01-Machine-Learning-Analysis-of-Radiative-Decays-to-Dark-Matter-at-the-LHC /publications/
+/publication/2025-01-01-The-non-relativistic-effective-field-theory-of-dark-matter-electron-interactions /publications/
+/talks/2023-09-01-genoa /talks/
+/talks/2025-03-01 /talks/
+/talks/2025-08-21 /talks/

@@ -1,0 +1,33 @@
+{
+  "name": "Duncan Javier Rocha",
+  "pronouns": "he/him",
+  "tagline": "A physicist interested in all things particle phenomenology - from the LHC to the early universe",
+  "headline": "From the LHC to the early universe",
+  "photo": "Duncan Rocha, smiling, in front of an old painted wall",
+  "address": "https://duncanrocha.github.io",
+  "links": [
+    [
+      "Email",
+      "mailto:drocha@uoregon.edu",
+      "email"
+    ],
+    [
+      "Google Scholar",
+      "https://scholar.google.com/citations?user=KKnrk-oAAAAJ",
+      "scholar"
+    ],
+    [
+      "ORCID",
+      "https://orcid.org/0000-0002-8263-7982",
+      "orcid"
+    ],
+    [
+      "INSPIRE-HEP",
+      "https://inspirehep.net/authors/2712952",
+      "inspire"
+    ]
+  ],
+  "inspire_author": 2712952,
+  "inspire_name": "Rocha, Duncan",
+  "employer": "University of Oregon"
+}

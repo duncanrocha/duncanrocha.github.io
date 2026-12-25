@@ -1,0 +1,38 @@
+name: Update the website
+on:
+  schedule:
+    # Every day at 11:23 UTC, early morning in Oregon
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["source/**", ".github/workflows/site.yml"]
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+      - name: Read publications from INSPIRE
+        run: python3 source/update.py
+      - name: Write the pages
+        run: python3 source/build.py publish
+      - name: Put them online if something changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Update the website"
+          git push || { git pull --rebase && git push; }
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "GitHub starts the build by itself"
