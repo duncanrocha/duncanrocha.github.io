@@ -25,15 +25,17 @@ main,.name,.top li:first-child{font-family:'Source Serif 4',Georgia,'Times New R
 
 /* menu */
 .top{position:sticky;top:0;z-index:2;background:var(--menu);color:var(--menutext)}
-.top ul{display:flex;flex-wrap:wrap;align-items:center;gap:0 26px;max-width:1280px;margin:0 auto;padding:6px 16px}
+.top ul{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;max-width:1280px;margin:0 auto;padding:6px 16px 12px}
 .top li:first-child{flex:1 0 100%;font-size:18px;font-weight:600}
 .top a{display:block;padding:9px 0;color:inherit;text-decoration:none;white-space:nowrap}
-.top a:hover,.top [aria-current]{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
-.top li:first-child [aria-current]{text-decoration:none}
-.top button{display:block;min-width:44px;min-height:44px;padding:0;text-align:left;font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.top li:first-child a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+/* the buttons: outlined, and filled for the page you are on */
+.top li+li a,.top button{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0 18px;font:inherit;font-weight:600;color:var(--link);background:var(--foot);border:1.5px solid var(--link);border-radius:22px;cursor:pointer}
+.top button{padding:0}
+.top li+li [aria-current]{color:var(--bg);background:var(--link)}
+@media (hover:hover){.top li+li a:hover,.top button:hover{color:var(--bg);background:var(--link)}}
 .top button[hidden]{display:none}
 .top :focus-visible{outline-color:currentColor}
-.top button:hover{opacity:.75}
 .moon,:root[data-theme=dark] .sun{display:none}
 :root[data-theme=dark] .moon{display:inline}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sun{display:none}:root:not([data-theme=light]) .moon{display:inline}}
@@ -81,11 +83,12 @@ footer p{max-width:1280px;margin:0 auto;padding:24px 16px}
 footer a{color:inherit}
 
 @media (min-width:560px){
+.top ul{padding:10px 16px}
 .top li:first-child{flex:none;margin-right:16px}
 }
 @media (min-width:925px){
-.top ul{gap:0 36px;padding:12px 56px}
-.top li:first-child{font-size:20px;margin-right:36px}
+.top ul{gap:0 12px;padding:12px 56px}
+.top li:first-child{font-size:20px;margin-right:24px}
 .page{display:grid;grid-template-columns:240px minmax(0,1fr);column-gap:min(88px,6vw);padding:36px 56px 88px;align-items:start}
 aside{margin:0}
 aside img{width:206px;height:206px;margin:-126px 0 0 -8px;border-width:8px}
