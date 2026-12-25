@@ -45,6 +45,7 @@ assert not (T/'_site/arxiv').exists()
 for f in (T/'_site').rglob('*.html'):
     for u in re.findall(r'(?:href|src)="([^"]+)"', f.read_text()):
         if re.match(r'https?:|mailto:|#', u): continue
+        u = u.split('?')[0]
         q = (T/'_site'/u[1:]) if u[0] == '/' else (f.parent/u)
         assert (q/'index.html').exists() if q.is_dir() else q.exists(), (f, u)
 for u in re.findall(r'url\(([^)]+)\)', (T/'_site/style.css').read_text()): assert (T/'_site'/u).exists(), u

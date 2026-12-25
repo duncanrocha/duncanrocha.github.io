@@ -3,7 +3,7 @@
 python3 source/build.py          writes them into source/_site, to look at
 python3 source/build.py publish  also puts them at the top of the repository, which is what GitHub shows
 """
-import datetime, html, json, re, shutil, sys
+import datetime, hashlib, html, json, re, shutil, sys
 from pathlib import Path
 
 from icons import ICONS
@@ -12,6 +12,8 @@ HERE = Path(__file__).parent
 OUT = HERE / '_site'
 SITE = json.loads((HERE / 'content/site.json').read_text('utf-8'))
 E = html.escape
+# Changes with the style sheet, so that browsers don't keep an old copy
+STYLE = hashlib.sha256((HERE / 'static/style.css').read_bytes()).hexdigest()[:8]
 GREEK = dict(zip('alpha beta gamma delta epsilon varepsilon zeta eta theta iota kappa lambda mu nu xi pi rho sigma tau phi varphi chi psi omega '
                  'Gamma Delta Theta Lambda Xi Pi Sigma Phi Psi Omega to rightarrow sim times pm ell odot infty'.split(),
                  'α β γ δ ε ε ζ η θ ι κ λ μ ν ξ π ρ σ τ φ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω → → ∼ × ± ℓ ⊙ ∞'.split()))
@@ -117,7 +119,7 @@ def page(root, here, title, body, path):
 <link rel="icon" href="{root}images/favicon-32x32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="{root}images/apple-touch-icon-180x180.png">
 <link rel="preload" href="{root}fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{root}style.css">
+<link rel="stylesheet" href="{root}style.css?{STYLE}">
 {HEAD}
 </head>
 <body>
