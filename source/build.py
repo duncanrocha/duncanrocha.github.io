@@ -87,7 +87,8 @@ FLIP = '''<script>{const r=document.documentElement,b=document.getElementById('f
 
 
 def top(root, here):
-    nav = ''.join(f'<li><a href="{(root + p) or "./"}"{" aria-current=page" if k == here else ""}>{E(t)}</a></li>' for k, p, t, _ in PAGES)
+    nav = f'<li><a href="{root or "./"}">{E(SITE["name"])}</a></li>'
+    nav += ''.join(f'<li><a href="{(root + p) or "./"}"{" aria-current=page" if k == here else ""}>{"About" if k == "about" else E(t)}</a></li>' for k, p, t, _ in PAGES)
     return (f'<header class="top"><nav aria-label="Pages"><ul>{nav}<li><button type="button" id="flip" hidden>{icon("sun")}{icon("moon")}</button></li></ul></nav></header>')
 
 
