@@ -22,7 +22,7 @@
   const day = (y, m, d, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(Date.UTC(y, m - 1, d, 12)));
   const zone = () => { try { return new Intl.DateTimeFormat('en-US', { timeZone: site().tz, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find(p => p.type === 'timeZoneName').value; } catch { return site().tz.replace(/_/g, ' '); } };
 
-  let dso, comets = [], night, all = [], byId = {}, f = .3, live = false, kind = 'all', only = false, open = {}, vs, offset = 0, shown = [], picked = null, views = null;
+  let dso, comets = [], night, all = [], byId = {}, f = .3, live = false, kind = 'all', only = false, open = {}, vs, offset = 0, shown = [], picked = null, views = null, iss = null, passes = [];
   const time = () => new Date(+night.start + f * (night.end - night.start)), idx = () => Math.round(f * night.n);
   const pal = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue('--' + k).trim(); return { red: 'red' in document.documentElement.dataset, p: v('p'), n: v('n'), g: v('g'), c: v('c'), m: v('m'), moon: v('moon'), ink: v('ink'), soft: v('soft'), pick: v('pick'), star: v('star'), line: v('cline'), line2: v('cname'), grid: v('grid'), rim: v('rim'), milky: v('milky'), trees: v('trees'), halo: v('halo'), moonDark: v('moondark'), panel: v('panel'), font: v('font') }; };
   let P = pal();
@@ -36,6 +36,7 @@
     const t = tonight(), d = new Date(Date.UTC(t[0], t[1] - 1, t[2] + offset)); night = Night.build(site(), d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
     vs = Rate.views(cfg.scope); all = [...Night.PLANETS.map(p => Night.planet(p, night, cfg.scope)), ...comets.map(c => Night.comet(c, night, cfg.scope, vs)), ...dso.map(o => Night.fixed(o, night, cfg.scope, vs))];
     byId = Object.fromEntries(all.map(r => [r.o.id, r])); SkyMap.forNight(night);
+    passes = iss && Math.abs(night.start - iss.epoch) < Iss.OLD * 864e5 ? Iss.passes(iss, night) : []; byId.ISS = { iss: true, o: { id: 'ISS', n: 'Space station', k: 's' }, spans: [], best: null }; if (picked === 'ISS' && !passes.length) picked = null;
     const now = Date.now(); live = now > night.start && now < night.end;
     if (live) f = night.frac(now); else f = Math.min(.9, night.astro ? night.frac(+night.astro[0] + 18e5) : night.naut ? night.frac(night.naut[0]) : .5);
   }
@@ -45,7 +46,9 @@
   const minus = v => String(v).replace('-', '−');
   const span = r => r.spans.map(s => `${s[0] - night.start < 9e5 ? 'dusk' : hm(s[0])} to ${night.end - s[1] < 9e5 ? 'dawn' : hm(s[1])}`).join(', ');
   const upAt = r => { const t = time(); return r.spans.some(s => t >= s[0] && t <= s[1]); };
-  const altNow = r => { const a = r.alt, i = f * night.n, j = Math.min(night.n - 1, Math.floor(i)), g = i - j; if (!a) return null; let d = r.az[j + 1] - r.az[j]; if (d > 180) d -= 360; if (d < -180) d += 360; return { alt: a[j] * (1 - g) + a[j + 1] * g, az: (r.az[j] + d * g + 360) % 360 }; };
+  const cross = (t, pad = 9e5) => passes.find(p => t > p.track[0].t - pad && t < p.track.at(-1).t + pad);
+  const altNow = r => { if (r.iss) { const p = cross(+time(), 0); return p ? Iss.now(p, +time()) : null; } const a = r.alt, i = f * night.n, j = Math.min(night.n - 1, Math.floor(i)), g = i - j; if (!a) return null; let d = r.az[j + 1] - r.az[j]; if (d > 180) d -= 360; if (d < -180) d += 360; return { alt: a[j] * (1 - g) + a[j + 1] * g, az: (r.az[j] + d * g + 360) % 360 }; };
+  const vecNow = r => { if (!r.iss) return r.pos ? r.pos[idx()].v : r.v; const q = altNow(r), m = Night.enu(time(), site()), k = Math.PI / 180, c = Math.cos(q.alt * k), e = [c * Math.sin(q.az * k), c * Math.cos(q.az * k), Math.sin(q.alt * k)]; return [0, 1, 2].map(i => m[0][i] * e[0] + m[1][i] * e[1] + m[2][i] * e[2]); };
   function status(r) {
     if (!r.spans.length) return ['Not up', 'tonight'];
     const p = altNow(r); if (upAt(r)) return [Math.round(p.alt) + '°', 'high, ' + SHORT[way(p.az)]];
@@ -67,6 +70,12 @@
     return `<li class="row" data-id="${esc(o.id)}" data-k="${o.k}"><button><span class="top"><span class="tile${s == null ? ' none' : ''}">${s == null ? '–' : s.toFixed(s >= 9.95 || s < .05 ? 0 : 1)}</span><span class="nm"><b>${esc(label(o))}</b><span>${esc(sub(o))}${m.seen ? ' · seen' : ''}${m.want ? ' · on my list' : ''}</span></span><span class="at"></span></span>${b ? `<span class="bar" style="display:block">${bar(r)}</span><span class="hrs">${span(r)}, best at <b>${hm(night.t(b.i))}</b></span>` : ''}</button></li>`;
   }
 
+  const lamp = m => m < -3.8 ? 'as bright as Venus' : m < -2 ? 'as bright as Jupiter' : m < -.5 ? 'brighter than any star' : 'as bright as a bright star';
+  const passSpan = p => { const a = hm(new Date(p.t0)), b = hm(new Date(p.t1)); return (a.slice(-3) === b.slice(-3) ? a.slice(0, -3) : a) + ' to ' + b; };
+  const heading = p => { const a = SHORT[way(p.a.az)], b = SHORT[way(p.b.az)]; return a === b ? 'in the ' + a : `${a} to ${b}`; };
+  const passRow = p => `<span class="top"><span class="tile ico"><svg viewBox="-9 -9 18 18" aria-hidden="true"><g transform="rotate(-28)"><path d="M-8-1H8V1H-8zM-2-3H2V3H-2zM-8-5h3.6V5H-8zM4.4-5H8V5H4.4z"/></g></svg></span><span class="nm"><b>${passSpan(p)}</b><span>${heading(p)}, ${lamp(p.mag)}</span></span><span class="at"><b>${Math.round(p.top.alt)}°</b>at its highest</span></span>`;
+  function showPass(p) { picked = 'ISS'; follow = false; live = false; f = night.frac(p.top.t); tick(); scrollTo(0, 0); }
+
   function pool() {                                                // what the list and the map both show
     const q = $('find').value.trim().toLowerCase().replace(/^messier\s*/, 'm').replace(/^m\s+/, 'm').replace(/^(ngc|ic)\s*(?=\d)/, '$1 ');
     if (q) {
@@ -79,7 +88,8 @@
   function list() {
     const items = pool(), q = $('find').value.trim(), out = []; shown = items;
     const group = (key, title, k, rs, few) => { const n = open[key] ? 400 : few, rest = rs.length - n; out.push(`<h2 ${k ? `data-k="${k}"` : ''}>${k ? '<span class="dot"></span>' : ''}${title}<small>${rs.length} ${k ? 'out' : rs.length === 1 ? 'object' : 'objects'}</small></h2><ul>${rs.slice(0, n).map(row).join('')}</ul>${rest > 0 ? `<button class="more" data-more="${key}">Show ${rest} more</button>` : ''}`); };
-    if (q || kind === 'mine') out.push(items.length ? `<ul>${(q ? items : items.sort(byBest)).map(row).join('')}</ul>` : `<p class="empty">${q ? 'Nothing here goes by that name. Try a number, like M57 or NGC 7331.' : 'Your list is empty. Open an object and press “Add to my list”.'}</p>`);
+    if (passes.length && (q ? /^(iss|space|station|inter)/.test(q.toLowerCase()) : kind === 'all' || kind === 'p')) out.push(`<h2 data-k="s"><span class="dot"></span>Space station<small>${passes.length === 1 ? 'crosses once' : passes.length === 2 ? 'crosses twice' : `crosses ${passes.length} times`}</small></h2><ul>${passes.map((p, i) => `<li class="pass" data-k="s"><button data-pass="${i}">${passRow(p)}</button></li>`).join('')}</ul>`);
+    if (q || kind === 'mine') { if (items.length || !(out.length)) out.push(items.length ? `<ul>${(q ? items : items.sort(byBest)).map(row).join('')}</ul>` : `<p class="empty">${q ? 'Nothing here goes by that name. Try a number, like M57 or NGC 7331.' : 'Your list is empty. Open an object and press “Add to my list”.'}</p>`); }
     else if ($('sort').value === 'time') {
       const hours = {}; for (const r of items) { const h = Math.floor((night.t(r.best.i) - night.start) / 36e5 + Night.parts(night.start, site().tz).minute / 60); (hours[h] ??= []).push(r); }
       for (const h of Object.keys(hours).sort((a, b) => a - b)) { const a = new Date(+night.start - Night.parts(night.start, site().tz).minute * 6e4 + h * 36e5); group('h' + h, `Best around ${hm(a).replace(':00', '')}`, '', hours[h].sort(byBest), 8); }
@@ -110,23 +120,23 @@
   let follow = false; const CLOSE = 4;
   function chosen(r, p) {
     $('pick').classList.toggle('on', !!r); $('pick').inert = !r; if (!r) return; const s = r.best && r.o.v != null && r.best.q ? r.best.score.toFixed(1) + ' tonight' : '';
-    $('pick').dataset.k = r.o.k; $('pick').dataset.id = r.o.id; $('pk-n').textContent = label(r.o); $('pk-s').textContent = [s, p && p.alt > 0 ? `${Math.round(p.alt)}° high, ${SHORT[way(p.az)]}` : 'not up now'].filter(Boolean).join(' · ');
+    $('pick').dataset.k = r.o.k; $('pick').dataset.id = r.o.id; $('pk-n').textContent = label(r.o); const next = r.iss && !p && (cross(+time()) || passes.find(x => x.t0 > time()) || passes.at(-1)); $('pk-s').textContent = next ? `crosses at ${hm(new Date(next.top.t))}` : [s, r.iss && p && !p.lit ? 'in shadow' : '', p && p.alt > 0 ? `${Math.round(p.alt)}° high, ${SHORT[way(p.az)]}` : 'not up now'].filter(Boolean).join(' · ');
     $('pk-zoom').textContent = follow ? 'Zoom out' : 'Zoom in'; $('pk-zoom').disabled = !(p && p.alt > 0);
   }
   function choose(id) { if (id !== picked) { const was = follow; follow = false; picked = id; map(); if (was) zoomTo(); } }
   const ms = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
   function wholeSky() { follow = false; if (ms()) SkyMap.glide(null, 180, 1, ms()).then(() => map()); else { SkyMap.reset(); SkyMap.face(180); } map(); }
   function zoomTo() {
-    const r = byId[picked], p = r && altNow(r); if (!p || p.alt <= 0) return; const v = r.pos ? r.pos[idx()].v : r.v, z = Math.max(CLOSE, SkyMap.zoom); follow = true;
+    const r = byId[picked], p = r && altNow(r); if (!p || p.alt <= 0) return; const v = vecNow(r), z = Math.max(CLOSE, SkyMap.zoom); follow = true;
     if (ms()) { SkyMap.glide(v, p.az, z, ms()).then(() => map()); chosen(r, p); } else { SkyMap.glide(v, p.az, z, 0); map(); }
   }
   function map(t = time(), i = idx()) {
-    const extra = picked && byId[picked] && !shown.includes(byId[picked]) ? [byId[picked]] : [];
+    const extra = picked && byId[picked] && !byId[picked].iss && !shown.includes(byId[picked]) ? [byId[picked]] : [];
     const mine = {}, cap = kind === 'all' && !$('find').value ? { p: 9, m: 4, n: 14, g: 12, c: 12 } : { p: 9, m: 20, n: 40, g: 40, c: 40 }, fame = r => (r.best?.score || 0) + (r.o.n ? 1.5 : 0) + (/^M\d/.test(r.o.id) ? 1 : 0);
     const objects = [...shown, ...extra].filter(r => r.spans.length ? upAt(r) || r.o.id === picked : r.o.id === picked).map(r => ({ id: r.o.id, k: r.o.k, v: r.pos ? r.pos[i].v : r.v, score: r.best?.score || 0, fame: fame(r), label: r.o.id === 'Moon' ? 'Moon' : r.o.n && r.o.n.length < 20 ? r.o.n : r.o.id, phase: night.phase })).sort((a, b) => b.fame - a.fame).filter(o => o.id === picked || (mine[o.k] = (mine[o.k] || 0) + 1) <= cap[o.k] * SkyMap.zoom ** 2).sort((a, b) => (b.k === 'p') - (a.k === 'p') || b.fame - a.fame);
-    const r = picked && byId[picked], p = r && r.alt && altNow(r); if (follow && !(p && p.alt > 0)) follow = false;
-    if (follow) { SkyMap.at(t, site()); SkyMap.glide(r.pos ? r.pos[i].v : r.v, p.az, SkyMap.zoom, 0); }
-    chosen(r, p); faced(); SkyMap.draw({ time: t, sun: night.sun[i], objects, picked, pal: P, site: site(), path: r && r.alt ? r.alt.map((alt, j) => ({ alt, az: r.az[j] })) : null });
+    const r = picked && byId[picked], p = r && (r.iss || r.alt) && altNow(r), near = cross(+t); if (follow && !(p && p.alt > 0)) follow = false;
+    if (follow) { SkyMap.at(t, site()); SkyMap.glide(vecNow(r), p.az, SkyMap.zoom, 0); }
+    chosen(r, p); faced(); SkyMap.draw({ sat: near && { track: near.track, now: Iss.now(near, +t), at: hm(new Date(near.top.t)) }, time: t, sun: night.sun[i], objects, picked, pal: P, site: site(), path: r && r.alt ? r.alt.map((alt, j) => ({ alt, az: r.az[j] })) : null });
   }
 
   function frame() {                                               // everything that changes with the night, the place or the telescope
@@ -137,9 +147,9 @@
     $('sum').innerHTML = (example ? `<span class="warn">${esc(site().name)} is only an example. Set your own place in Settings.</span><br>` : '') + (night.astro ? `Fully dark from <b>${hm(night.astro[0])}</b> to <b>${hm(night.astro[1])}</b>. ` : night.naut ? `Never fully dark, darkest around ${hm(new Date((+night.naut[0] + +night.naut[1]) / 2))}. ` : 'No real darkness tonight. ') + `Moon ${lit}% lit, <b>${moon}</b>.<span id="wx"></span>`; weather();
     const st = []; for (let i = 0; i <= 40; i++) { const a = night.sun[Math.round(i / 40 * night.n)]; st.push(`${P.red ? `rgb(${Math.round(20 + 110 * Math.max(0, Math.min(1, (a + 18) / 18)))},0,0)` : mixSky(a)} ${i * 2.5}%`); } $('shade').style.background = `linear-gradient(90deg,${st})`;
     const a = up ? (was && down && down < up ? 0 : night.frac(up)) : was ? 0 : 1, b = down && (!up || down > up) ? night.frac(down) : up || was ? 1 : 1; $('moonup').style.cssText = a < b ? `left:${a * 100}%;width:${(b - a) * 100}%` : 'display:none';
-    const p = Night.parts(night.start, s.tz), first = +night.start - (p.minute * 60 + p.second) * 1000 + 36e5, h = []; for (let t = first; t < night.end; t += 36e5) { const x = night.frac(t); if (x > .03 && x < .97 && (Night.parts(new Date(t), s.tz).hour % (night.end - night.start > 9 * 36e5 ? 3 : 2)) === 0) h.push(`<span style="left:${x * 100}%">${hm(new Date(t)).replace(':00', '')}</span>`); } $('hours').innerHTML = h.join('');
+    const p = Night.parts(night.start, s.tz), first = +night.start - (p.minute * 60 + p.second) * 1000 + 36e5, h = []; for (let t = first; t < night.end; t += 36e5) { const x = night.frac(t); if (x > .03 && x < .97 && (Night.parts(new Date(t), s.tz).hour % (night.end - night.start > 9 * 36e5 ? 3 : 2)) === 0) h.push(`<span style="left:${x * 100}%">${hm(new Date(t)).replace(':00', '')}</span>`); } $('hours').innerHTML = h.join(''); $('passes').innerHTML = passes.map(p => `<i style="left:${night.frac(p.top.t) * 100}%"></i>`).join('');
     $('kinds').innerHTML = [['all', 'All'], ...Object.entries(KIND), ['mine', 'My list']].map(([k, n], i) => (i === 1 ? `<button id="only" aria-pressed="${only}"></button>` : '') + `<button data-kind="${k}" data-k="${k}" aria-pressed="${k === kind}">${KIND[k] ? '<span class="dot"></span>' : ''}${n}</button>`).join('');
-    list(); if (tab === 'week') week();
+    list(); if (tab === 'week') week(); if (tab === 'events') events();
   }
   /* The forecast, from Open-Meteo, or from MET Norway when that one does not answer. The place is rounded to a tenth of a degree before it is sent. */
   const skies = {}, asking = {}, failed = {}, BY = { om: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>', no: '<a href="https://www.met.no/en" target="_blank" rel="noopener">Weather data by MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)' };
@@ -209,11 +219,48 @@
     $('w-foot').innerHTML = `Each night gets 0 to 10 for faint galaxies and nebulae: clear sky first, then how much the Moon lights it up from ${esc(site().name)}, then wind. The Moon and planets stay good on any clear night. White on the bar is cloud, and the line under it is the Moon. Press a night to see what is out.${w ? kept(w) + ' ' + BY[w.by] : ''}`;
   }
   function go(to) {
-    tab = to; document.body.dataset.tab = to; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === to); $('week').hidden = to !== 'week'; $('main').hidden = $('head').hidden = to === 'week'; scrollTo(0, 0);
-    if (to === 'week') { $('title').textContent = 'Nights ahead'; week(); } else { frame(); SkyMap.resize(); map(); }
+    tab = to; document.body.dataset.tab = to; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === to); $('week').hidden = to !== 'week'; $('events').hidden = to !== 'events'; $('main').hidden = $('head').hidden = to !== 'sky'; scrollTo(0, 0);
+    if (to === 'week') { $('title').textContent = 'Nights ahead'; week(); } else if (to === 'events') { $('title').textContent = 'Special events'; events(); } else { frame(); SkyMap.resize(); map(); }
   }
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tab !== tab) go(b.dataset.tab); };
   $('w-rows').onclick = e => { const b = e.target.closest('[data-night]'); if (!b) return; const i = +b.dataset.night, w = skies[site().lat.toFixed(1) + ',' + site().lon.toFixed(1)]; offset = i; compute(); const a = Week.look(night, w, i ? 0 : Date.now()).window; if (a && !live) f = night.frac((a[0] + a[1]) / 2); go('sky'); };
+
+  /* ---------- special events ---------- */
+  let type = 'all', fest = null; const TYPES = { iss: 'Space station', meteors: 'Meteors', pair: 'Pairings', jupiter: 'Jupiter', eclipse: 'Eclipses', planet: 'Planets' }, TINT = { iss: 's', meteors: 'm', pair: 'g', jupiter: 'p', eclipse: 'n', planet: 'c' };
+  async function events() {
+    const s = site(), t = tonight(), key = JSON.stringify([s, t, iss && iss.epoch]); if (fest?.key === key) return drawEvents(); const mine = fest = { key, list: [], busy: true }; drawEvents();
+    const memo = {}, get = d => memo[d] ??= Night.build(s, ...d), from = Date.now(), rest = () => new Promise(r => setTimeout(r)), out = mine.list, more = async x => { out.push(...x); await rest(); if (fest === mine && tab === 'events') drawEvents(); return fest === mine; };
+    await rest(); const ns = []; for (let i = 0; i < 30; i++) { ns.push(get(Events.shift(t, i))); if (i % 5 === 4) await rest(); }
+    if (iss) for (let i = 0; i < 10; i++) { const n = ns[i]; if (Math.abs(n.start - iss.epoch) < Iss.OLD * 864e5) out.push(...Iss.passes(iss, n).filter(p => p.t1 > from).map(p => ({ type: 'iss', ...p, t: p.top.t, date: n.date, id: 'ISS' }))); }
+    if (!await more(Events.jupiter(ns.slice(0, 14), from)) || !await more(Events.pairs(s, from, get, ns)) || !await more(Events.eclipses(s, from, get)) || !await more(Events.planets(s, from))) return;
+    await more(Events.showers(s, from, get).filter(e => e.rate >= 10)); mine.busy = false; if (tab === 'events' && fest === mine) drawEvents();
+  }
+  const between = (a, b) => { const x = hm(new Date(a)), y = hm(new Date(b)); return (x.slice(-3) === y.slice(-3) ? x.slice(0, -3) : x) + ' to ' + y; }, some = n => n < 10 ? Math.max(1, Math.round(n)) : Math.round(n / 5) * 5, The = x => x === 'Moon' ? 'the Moon' : x;
+  function tell(e) {                                               // title, time, and what there is to see
+    const at = hm(new Date(e.t)), wide = [...vs].sort((a, b) => b.field - a.field)[0];
+    if (e.type === 'iss') return ['Space station', `${passSpan(e)}, ${heading(e)}`, `${Math.round(e.top.alt)}° at its highest, ${lamp(e.mag)}.${e.fades ? ' It fades out as it enters Earth’s shadow.' : e.begins ? ' It appears out of Earth’s shadow.' : ''}`];
+    if (e.type === 'meteors') return [`${e.name.slice(0, -1)} meteors`, `Best around ${near(e.t)}`, `About ${some(e.here)} an hour from ${esc(site().name)}, or ${some(e.far)} from a dark place.${e.moon && e.lit > .4 ? ' Moonlight hides the faint ones.' : ''}`];
+    if (e.type === 'jupiter') { const when = !e.whole0 && e.whole1 ? `Until ${hm(new Date(e.t1))}` : e.whole0 && !e.whole1 ? `From ${hm(new Date(e.t0))}` : between(e.t0, e.t1); return e.two ? [`Two moon shadows on Jupiter`, `Together ${between(...e.both)}`, `${e.name} and ${e.two} each cast a small black dot on the clouds.`] : [`${e.name}’s shadow on Jupiter`, when, 'A small black dot crosses the clouds. Use your highest power.']; }
+    if (e.type === 'pair') { const d = e.sep < 1 ? `${Math.round(e.sep * 60)}′` : e.sep.toFixed(1) + '°', two = e.a === 'Moon' ? `The Moon and ${e.b}` : `${e.a} and ${e.b}`; return e.covers ? [`The Moon covers ${e.b}`, `Around ${at}`, `${Math.round(e.lit * 100)}% lit Moon. Start watching half an hour early.`] : [two, `Closest at ${at}, ${d} apart`, e.sep < wide.field * .85 ? `Both fit in one view with the ${wide.mm} mm eyepiece.` : 'Too far apart for one telescope view. Good by eye or in binoculars.']; }
+    if (e.type === 'eclipse' && e.of === 'Sun') return [`${e.kind === 'total' ? 'Total' : e.kind === 'annular' ? 'Ring' : 'Partial'} eclipse of the Sun`, `${between(e.t0, e.t1)}, deepest at ${at}`, `${Math.max(1, Math.round(e.cover * 100))}% covered. Never look at the Sun without a solar filter over the front of the telescope.`];
+    if (e.type === 'eclipse') return [`${e.kind === 'total' ? 'Total' : e.kind === 'partial' ? 'Partial' : 'Faint'} eclipse of the Moon`, `${between(e.t0, e.t1)}, deepest at ${at}`, e.kind === 'penumbral' ? 'Only a light shading on one side.' : e.kind === 'total' ? 'The whole Moon turns red.' : `${Math.max(1, Math.round(e.cover * 100))}% in the dark shadow.`];
+    return e.what === 'opposition' ? [`${e.name} at its best`, 'Up all night, for weeks around this date', `${e.size.toFixed(e.size < 10 ? 1 : 0)}″ across, its largest of the year.`] : [`${e.name} farthest from the Sun`, e.side === 'evening' ? 'Look west after sunset' : 'Look east before sunrise', `The easiest time to catch it in the ${e.side} sky.`];
+  }
+  function drawEvents() {
+    const t = tonight(), now = Night.parts(new Date(), site().tz), today = Date.UTC(now.year, now.month - 1, now.day), days = d => Math.round((Date.UTC(d[0], d[1] - 1, d[2]) - Date.UTC(t[0], t[1] - 1, t[2])) / 864e5), all = fest.list.filter(e => !(e.type === 'jupiter' && e.two && fest.list.some(x => x !== e && x.type === 'jupiter' && x.name === e.two && String(x.date) === String(e.date) && x.two === e.name && (x.t0 < e.t0 || (x.t0 === e.t0 && x.name < e.name))))).sort((a, b) => a.t - b.t), old = iss ? Iss.age(iss) : 99;
+    $('e-kinds').innerHTML = [['all', 'All'], ...Object.entries(TYPES)].map(([k, n]) => `<button data-type="${k}" data-k="${TINT[k] || ''}" aria-pressed="${k === type}">${k === 'all' ? '' : '<span class="dot"></span>'}${n}</button>`).join('');
+    const say = type !== 'all' && type !== 'iss' ? '' : old > Iss.OLD ? `The space station is off the map: ${iss ? `its orbit here is ${Math.round(old)} days old, too old to trust` : 'its orbit did not load'}. Open the page with a connection to refresh it.` : old > Iss.LOOSE ? `The space station’s orbit here is ${Math.round(old)} days old, so its times can be off by a few minutes.` : '';
+    const list = all.filter(e => type === 'all' || e.type === type), part = (title, es) => es.length ? `<h2>${title}</h2><ul>${es.map(e => { const [a, b, c] = tell(e), real = e.type === 'planet' ? e.date : (q => [q.year, q.month, q.day])(Night.parts(new Date(e.both ? e.both[0] : e.t), site().tz)), away = Math.round((Date.UTC(real[0], real[1] - 1, real[2]) - today) / 864e5), loose = e.type === 'iss' && e.drift > 5; return `<li class="ev" data-k="${TINT[e.type]}"><button data-ev="${fest.list.indexOf(e)}" ${e.day ? 'disabled' : ''}><span class="date"><b>${real[2]}</b>${day(...real, { month: 'short' })}</span><span class="nm"><b>${a}</b><span class="t">${e.type === 'planet' ? '' : (away === 0 ? 'Tonight' : away === 1 ? 'Tomorrow' : day(...real, away > 300 ? { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' } : { weekday: 'short' })) + ', '}${e.type === 'planet' ? b : b[0].toLowerCase() + b.slice(1)}${loose ? ' <em>less certain</em>' : ''}</span><span>${c}</span></span></button></li>`; }).join('')}</ul>` : '';
+    const none = type === 'iss' && old <= Iss.OLD ? 'No crossing you can see in the next 10 nights. They come in spells of a week or two.' : 'None in the time this page looks ahead.';
+    $('e-rows').innerHTML = (say ? `<p class="empty">${say}</p>` : '') + (part('Tonight and before dawn', list.filter(e => days(e.date) <= 0)) + part('Next two weeks', list.filter(e => days(e.date) > 0 && days(e.date) < 15)) + part('Later', list.filter(e => days(e.date) >= 15)) || (fest.busy ? '' : say ? '' : `<p class="empty">${none}</p>`)) + (fest.busy ? '<p class="empty">Working out what is coming…</p>' : '');
+    $('e-foot').innerHTML = `Press an event to see it on the map. The space station moves too fast for the telescope, so watch it with your eyes. The space station and Jupiter’s moons are shown 10 to 14 nights ahead, the Moon’s pairings 30, the rest a year. Meteor numbers are estimates from the International Meteor Organization’s 2027 calendar.${iss ? ` Orbit from ${iss.by}, ${new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(iss.epoch))}.` : ''}`;
+  }
+  $('e-kinds').onclick = e => { const b = e.target.closest('button'); if (b) { type = b.dataset.type; drawEvents(); } };
+  $('e-rows').onclick = e => { const b = e.target.closest('[data-ev]'); if (!b) return; const v = fest.list[+b.dataset.ev], t = tonight(); offset = Math.round((Date.UTC(v.date[0], v.date[1] - 1, v.date[2]) - Date.UTC(t[0], t[1] - 1, t[2])) / 864e5); picked = null; follow = false; compute(); if (v.type !== 'planet') { f = Math.min(1, Math.max(0, night.frac(v.t))); live = false; } else if (byId[v.id].best) { f = night.frac(night.t(byId[v.id].best.i)); live = false; } picked = v.id && byId[v.id] ? v.id : null; go('sky'); };
+  async function station() {                                       // the site's own copy, refreshed daily; a direct question when that is old
+    let d = await json('data/iss.json').catch(() => null), k = Store.get('sky.iss', null); const use = x => { try { const l = Iss.load(x); if (!iss || l.epoch > iss.epoch) iss = { ...l, by: x.by }; } catch { /* unreadable */ } };
+    if (d) use(d); if (k) use(k); if ((!iss || Iss.age(iss) > 2) && navigator.onLine && !noSky() && !(k && Date.now() - k.at < 432e5)) try { const x = await get('https://api.wheretheiss.at/v1/satellites/25544/tles'); k = { l1: x.line1, l2: x.line2, by: 'wheretheiss.at', at: Date.now() }; Store.put('sky.iss', k); use(k); } catch { /* keep what there is */ }
+  }
   function mixSky(a) { const s = [[-18, [29, 27, 62]], [-12, [48, 52, 112]], [-6, [104, 100, 160]], [0, [236, 170, 140]]]; let i = 0; while (i < 2 && a > s[i + 1][0]) i++; const q = Math.min(1, Math.max(0, (a - s[i][0]) / (s[i + 1][0] - s[i][0]))); return `rgb(${s[i][1].map((v, j) => Math.round(v + (s[i + 1][1][j] - v) * q))})`; }
   const again = () => { compute(); frame(); };
 
@@ -351,17 +398,17 @@
   $('now').onclick = () => { offset = 0; again(); };
   $('kinds').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'only') { only = !only; b.setAttribute('aria-pressed', only); return list(); } kind = b.dataset.kind; $('find').value = ''; for (const x of $('kinds').children) if (x.id !== 'only') x.setAttribute('aria-pressed', x === b); list(); };
   $('sort').onchange = list; let wait; $('find').oninput = () => { clearTimeout(wait); wait = setTimeout(list, 120); };
-  $('rows').onclick = e => { const m = e.target.closest('[data-more]'); if (m) { open[m.dataset.more] = true; return list(); } const li = e.target.closest('.row'); if (li) sheet(li.dataset.id); };
+  $('rows').onclick = e => { const ps = e.target.closest('[data-pass]'); if (ps) return showPass(passes[+ps.dataset.pass]); const m = e.target.closest('[data-more]'); if (m) { open[m.dataset.more] = true; return list(); } const li = e.target.closest('.row'); if (li) sheet(li.dataset.id); };
   $('red').onclick = () => { const on = !('red' in document.documentElement.dataset); if (on) document.documentElement.dataset.red = ''; else delete document.documentElement.dataset.red; $('red').setAttribute('aria-pressed', on); Store.put('sky.red', on); P = pal(); frame(); };
   if (Store.get('sky.red', false)) { document.documentElement.dataset.red = ''; $('red').setAttribute('aria-pressed', true); P = pal(); }
 
   const cv = $('map'), big = () => document.body.classList.contains('full');
-  function full(on) { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Close' : 'Full map'; const keep = follow, z = SkyMap.zoom; SkyMap.reset(); SkyMap.resize(); if (keep) { const r = byId[picked]; SkyMap.at(time(), site()); SkyMap.glide(r.pos ? r.pos[idx()].v : r.v, altNow(r).az, z, 0); } map(); }
+  function full(on) { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Close' : 'Full map'; const keep = follow, z = SkyMap.zoom; SkyMap.reset(); SkyMap.resize(); if (keep) { const r = byId[picked]; SkyMap.at(time(), site()); SkyMap.glide(vecNow(r), altNow(r).az, z, 0); } map(); }
   $('full').onclick = () => full(!big()); addEventListener('keydown', e => e.key === 'Escape' && big() && !$('sheet').open && full(false));
   const loose = () => { if (follow) { follow = false; $('pk-zoom').textContent = 'Zoom in'; } };      // once you move the map yourself, it stops following the object
   const faced = () => { $('face').textContent = 'Facing ' + WAYS[way(SkyMap.turned)][0]; const far = SkyMap.zoom > 1.02; $('level').hidden = !far && Math.abs(SkyMap.turned - 180) < 1; $('level').textContent = far ? 'Whole sky' : 'Straighten'; };      // the direction at the bottom of the map
   $('face').onclick = () => { loose(); SkyMap.face((Math.floor(SkyMap.turned / 90 + .01) + 1) * 90); faced(); };
-  $('level').onclick = wholeSky; $('pk-zoom').onclick = () => follow ? wholeSky() : zoomTo(); $('pk-more').onclick = () => sheet(picked);
+  $('level').onclick = wholeSky; $('pk-zoom').onclick = () => follow ? wholeSky() : zoomTo(); $('pk-more').onclick = () => { if (picked === 'ISS') { type = 'iss'; go('events'); } else sheet(picked); };
   $('in').onclick = () => { loose(); SkyMap.scale(1.5); map(); }; $('out').onclick = () => { loose(); SkyMap.scale(1 / 1.5); map(); };
   const pts = new Map(); let moved = 0, slack = 0;                  // slack: how far two fingers must turn before the map does
   let turnBy = 0; cv.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });      // two fingers turn the map, one still scrolls the page
@@ -389,12 +436,14 @@
     SkyMap.init(cv); SkyMap.load(s, l, m); starList = s.s.map((x, i) => ({ j: Night.vec(x[0], x[1]), mag: x[2], n: s.n[i] }));
   } catch (e) { $('sum').textContent = 'The star files did not load. Check your connection and open the page again.'; return; }
   try { const c = await json('data/comets.json'); comets = c.comets; comets.date = c.updated; } catch { /* no comets this time */ }
+  const late = station(); await Promise.race([late, new Promise(r => setTimeout(r, 1200))]); late.then(() => { if (iss && !passes.length) { const q = f, l = live; compute(); f = q; live = l; if (passes.length || tab === 'events') frame(); } });
   const turnStars = () => { for (const q of starList) q.v = Night.turn(night.rot, q.j); }; const was = compute; compute = () => { was(); turnStars(); };
   compute(); frame();
-  const ro = new ResizeObserver(() => { SkyMap.resize(); map(); if ($('sheet').open) eye(byId[picked]); }); ro.observe(cv);
+  const ro = new ResizeObserver(() => { SkyMap.resize(); map(); if ($('sheet').open && !byId[picked].iss) eye(byId[picked]); }); ro.observe(cv);
   document.fonts?.ready.then(() => map());
   setInterval(() => { if (document.hidden) return; if (!offset && Date.now() > night.end) return again(); if (live) { f = night.frac(Date.now()); lazy(); } }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !offset && (live || Date.now() > night.end)) { if (Date.now() > night.end) again(); else { f = night.frac(Date.now()); lazy(); } } });
+  setInterval(() => { if (!document.hidden && live && tab === 'sky' && cross(Date.now(), 0)) { f = night.frac(Date.now()); map(); } }, 1000);      // the space station moves while you watch
   Store.connect(list);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.includes('claude')) navigator.serviceWorker.register('sw.js').catch(() => {});      // works without a signal once opened
 })();

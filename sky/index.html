@@ -14,7 +14,7 @@
   <div><h1 id="title">Tonight</h1><select id="where" aria-label="Observing place"></select></div>
   <button id="red" aria-pressed="false">Red light</button><button id="open-set">Settings</button>
 </header>
-<nav id="tabs" aria-label="View"><button data-tab="sky" aria-pressed="true">Sky</button><button data-tab="week" aria-pressed="false">Week ahead</button></nav>
+<nav id="tabs" aria-label="View"><button data-tab="sky" aria-pressed="true">Sky</button><button data-tab="week" aria-pressed="false">Week ahead</button><button data-tab="events" aria-pressed="false">Special events</button></nav>
 <div id="head">
   <p id="sum" aria-live="polite">Working out tonight's sky…</p>
   <div id="pick" inert><div><b id="pk-n"></b><span id="pk-s"></span></div><button id="pk-zoom">Zoom in</button><button id="pk-more">Details</button></div>
@@ -28,7 +28,7 @@
   </section>
   <section id="when" aria-label="Time">
     <div class="clock"><button id="prev" aria-label="Night before">‹</button><strong id="time"></strong><button id="next" aria-label="Night after">›</button><button id="now">Now</button></div>
-    <div id="track"><div id="shade"></div><div id="clouds"></div><div id="moonup"></div><input id="slide" type="range" min="0" max="1000" step="1" aria-label="Time of night"></div>
+    <div id="track"><div id="shade"></div><div id="clouds"></div><div id="moonup"></div><div id="passes"></div><input id="slide" type="range" min="0" max="1000" step="0.1" aria-label="Time of night"></div>
     <div id="hours" aria-hidden="true"></div>
   </section>
   <section id="list" aria-label="What is out">
@@ -39,6 +39,11 @@
     <div id="rows"></div>
   </section>
 </main>
+<section id="events" aria-label="Special events" hidden>
+  <div id="e-kinds" class="chips" role="group" aria-label="Show"></div>
+  <div id="e-rows"></div>
+  <footer id="e-foot" class="soft"></footer>
+</section>
 <section id="week" aria-label="Viewing conditions for the nights ahead" hidden>
   <div id="w-sum" aria-live="polite"></div>
   <div id="w-top"><div id="w-hours" aria-hidden="true"></div></div>
@@ -51,6 +56,9 @@
 <script src="js/rate.js"></script>
 <script src="js/night.js"></script>
 <script src="js/week.js"></script>
+<script src="js/satellite.min.js"></script>
+<script src="js/iss.js"></script>
+<script src="js/events.js"></script>
 <script src="js/map.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>

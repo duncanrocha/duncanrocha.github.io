@@ -87,6 +87,12 @@ const SkyMap = (Night => {
       for (const q of s.path) { const p = azalt(q.az, Math.max(q.alt, -3)); if (q.alt > -2) was ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); was = q.alt > -2 ? p : null; }
       c.stroke(); c.setLineDash([]);
     }
+    const st = s.sat;                                                // the space station's way across, solid where the Sun lights it
+    if (st) {
+      const pts = st.track.map(q => ({ ...azalt(q.az, q.alt), lit: q.lit })), side = lit => { c.beginPath(); for (let i = 1; i < pts.length; i++) if (pts[i].lit === lit) { c.moveTo(pts[i - 1].x, pts[i - 1].y); c.lineTo(pts[i].x, pts[i].y); } c.stroke(); };
+      c.strokeStyle = P.ink; c.lineCap = 'butt'; c.lineWidth = 1.2; c.globalAlpha = .55; c.setLineDash([3, 4]); side(false); c.setLineDash([]); c.globalAlpha = 1; c.lineWidth = 2.4; side(true);
+      const m = pts[pts.length >> 1], z = pts[(pts.length >> 1) + 1] || m, a = Math.atan2(z.y - m.y, z.x - m.x); c.fillStyle = P.ink; c.beginPath(); c.moveTo(m.x + 7 * Math.cos(a), m.y + 7 * Math.sin(a)); c.lineTo(m.x + 6 * Math.cos(a + 2.4), m.y + 6 * Math.sin(a + 2.4)); c.lineTo(m.x + 6 * Math.cos(a - 2.4), m.y + 6 * Math.sin(a - 2.4)); c.fill();
+    }
     /* names keep clear of each other */
     const taken = []; const label = (t, x, y, font, col, a = 1, gap = 0, force) => {
       c.font = font; const w = c.measureText(t).width, tries = gap ? [[gap, 4], [-gap - w, 4], [-w / 2, -gap - 1], [-w / 2, gap + 11]] : [[-w / 2, 4]];
@@ -101,6 +107,10 @@ const SkyMap = (Night => {
     for (const o of s.objects) { const p = spot(o.v); if (p.u > 0 && on(p) && (o.id === s.picked || o.k === 'p' || !seen.some(([q, z]) => q.k === o.k && Math.hypot(z.x - p.x, z.y - p.y) < 9))) { seen.push([o, p]); taken.push([p.x - 4, p.y - 4, p.x + 4, p.y + 4]); } }
     for (let i = seen.length; i--;) mark(c, seen[i][0], seen[i][1], P, zoom, s.picked === seen[i][0].id);
     for (const [o, p] of seen) hits.push({ id: o.id, x: p.x, y: p.y });
+    if (st) {
+      const p = st.now ? azalt(st.now.az, st.now.alt) : azalt(st.track[st.track.length >> 1].az, st.track[st.track.length >> 1].alt); hits.push({ id: 'ISS', x: p.x, y: p.y }); if (st.now) station(c, p, P, st.now.lit, s.picked === 'ISS');
+      label(st.now ? 'Space station' : 'Space station ' + st.at, p.x, p.y, `600 13px ${P.font}`, P.ink, 1, 13, true);
+    }
     let count = 0; const room = (R < 200 ? 11 : 18) * zoom ** 1.3;
     for (const [o, p] of seen.sort((a, b) => (b[0].id === s.picked) - (a[0].id === s.picked))) if (o.k === 'p' || o.id === s.picked || count < room) { if (label(o.label, p.x, p.y, `600 ${o.k === 'p' ? 13 : 12}px ${P.font}`, o.id === 'Moon' ? P.moon : P[o.k], 1, o.k === 'p' ? 10 : 8, o.id === s.picked) && o.k !== 'p') count++; }
     if (dim > .3) for (const q of stars) { if (!q.n || q.mag > .7 + 1.1 * zoom ** .8) continue; const p = spot(q.v); if (on(p) && p.u > .05) label(q.n, p.x, p.y, `400 11.5px ${P.font}`, P.soft, .9, 6); }
@@ -127,6 +137,9 @@ const SkyMap = (Night => {
     else if (o.k === 'n') { const q = r * .8; c.globalAlpha = .4; c.beginPath(); c.roundRect(-q, -q, q * 2, q * 2, q * .35); c.fill(); c.globalAlpha = 1; c.stroke(); }
     else { c.setLineDash([2, 2.2]); c.beginPath(); c.arc(0, 0, r * .95, 0, TAU); c.stroke(); }
     c.restore();
+  }
+  function station(c, p, P, lit, picked) {
+    c.save(); c.translate(p.x, p.y); c.fillStyle = P.panel; c.beginPath(); c.arc(0, 0, 11, 0, TAU); c.fill(); c.strokeStyle = picked ? P.pick : P.rim; c.lineWidth = picked ? 2 : 1; c.stroke(); c.rotate(-.5); c.globalAlpha = lit ? 1 : .5; c.fillStyle = P.ink; c.fillRect(-7.5, -.8, 15, 1.6); c.fillRect(-1.8, -2.6, 3.6, 5.2); for (const x of [-7.5, 4.2]) c.fillRect(x, -4.5, 3.3, 9); c.restore();
   }
   function moon(c, r, phase, P) {                                  // phase 0 new, 180 full; lit side to the west while it grows
     c.fillStyle = P.moonDark; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
