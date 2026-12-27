@@ -1,0 +1,29 @@
+name: Refresh the comets on the sky page
+on:
+  schedule:
+    # Mondays and Thursdays at 12:47 UTC, well after the website's own update
+    - cron: "47 12 * * 1,4"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  comets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+      - name: Read orbits from the Minor Planet Center
+        run: python3 sky/tools/comets.py sky/data/comets.json
+      - name: Put them online
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sky/data/comets.json
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Refresh the comets"
+          git push || { git pull --rebase && git push; }
