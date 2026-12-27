@@ -19,6 +19,9 @@ header button{font-size:14.5px;padding-inline:12px;flex:none}
 #sum{padding:2px 16px 4px;font-size:14.5px;color:var(--soft)}#sum a{color:var(--soft)}#sum b{color:var(--ink);font-weight:600}
 .warn{color:var(--p)}
 
+#tabs{display:flex;gap:4px;margin:4px 16px 6px;padding:3px;background:var(--panel);border-radius:14px}#tabs button{flex:1;min-height:38px;padding:4px 10px;border-radius:11px;font-size:15px}#tabs button[aria-pressed=false]{color:var(--soft)}
+.full #tabs{visibility:hidden}
+
 #sky{position:relative}#map{display:block;width:100%;height:min(94vw,41vh);touch-action:pan-y;cursor:pointer}
 #full{position:absolute;right:12px;bottom:4px;font-size:14px;padding-inline:12px}#level{position:absolute;left:12px;bottom:4px;font-size:14px;padding-inline:12px}#tools{display:none}
 .full{overflow:hidden}
@@ -59,6 +62,13 @@ button[aria-pressed=true] .dot{--k:var(--on)}
 .more{margin:12px 16px 4px}.empty{margin:16px;padding:16px 18px;background:var(--panel);border-radius:14px}
 footer{padding:24px 16px 36px}
 
+#week{max-width:680px;margin:auto}#w-sum{margin:8px 16px 4px;padding:16px 18px;border-radius:18px;background:var(--panel)}#w-sum h2{font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.01em}#w-sum p{font-size:15px;color:var(--soft);margin-top:6px}
+#w-top{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 16px 6px;border-bottom:1px solid var(--line)}#w-hours{position:relative;height:18px;font-size:13px;color:var(--soft)}#w-hours span{position:absolute;translate:-50%;white-space:nowrap}
+.night{border-bottom:1px solid var(--line);--k:color-mix(in srgb,var(--m) var(--q,0%),var(--panel))}.night>button{display:block;width:100%;background:none;border-radius:0;padding:14px 16px 12px;text-align:start;font-weight:400}.night>button:hover{background:var(--panel)}.night>button:focus-visible{outline-offset:-3px}
+.night .low{color:var(--ink)}.night em{font-style:normal;font-weight:400;font-size:13px;color:var(--soft);margin-inline-start:4px}
+.mo{display:flex;align-items:center;gap:8px;text-align:start}.mo canvas{width:30px;height:30px}
+.nbar{display:block;position:relative;height:22px;margin:10px 0 6px;border-radius:7px;box-shadow:inset 0 0 0 1px var(--line)}.nbar i{position:absolute}.nbar .cl{inset:0;border-radius:7px}.nbar .tk{top:0;bottom:0;width:1px;background:var(--ink);opacity:.22}.nbar .mn{bottom:-5px;height:3px;border-radius:2px;background:var(--moon)}
+
 dialog{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:0;border:0;background:var(--bg);color:var(--ink);overflow-y:auto;overscroll-behavior:contain}
 dialog::backdrop{background:#000a}
 .bar-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:max(8px,env(safe-area-inset-top)) 12px 8px;background:var(--bg)}.bar-top h2{flex:1;font-size:20px;padding-inline-start:4px}
@@ -79,7 +89,7 @@ textarea{width:100%;margin-top:10px;resize:vertical}
 
 @media(min-width:900px){
   main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);max-width:1300px;margin:auto;gap:0 20px;grid-template-rows:auto 1fr}
-  header,#sum{max-width:1300px;margin:auto}
+  header,#sum{max-width:1300px;margin:auto}#tabs{max-width:420px;margin-inline:max(16px,calc(50vw - 634px))}
   #sky{grid-area:1/1;position:sticky;top:0}#when{grid-area:2/1;top:calc(min(48vw,100vh - 230px));align-self:start;border:0}#map{height:min(48vw,calc(100vh - 230px))}
   #list{grid-area:1/2/3/3}
   #kinds{flex-wrap:wrap}

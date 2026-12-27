@@ -114,7 +114,7 @@
   }
 
   function frame() {                                               // everything that changes with the night, the place or the telescope
-    const s = site(), [y, m, d] = night.date; $('title').textContent = offset ? day(y, m, d, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Tonight, ' + day(y, m, d, { month: 'short', day: 'numeric' });
+    const s = site(), [y, m, d] = night.date; if (tab === 'sky') $('title').textContent = offset ? day(y, m, d, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Tonight, ' + day(y, m, d, { month: 'short', day: 'numeric' });
     $('where').innerHTML = cfg.places.map((p, i) => `<option value="${i}" ${i === cfg.at ? 'selected' : ''}>${esc(p.name)}${i === cfg.at ? ', ' + esc(zone()) : ''}</option>`).join('') + '<option value="add">Add or change a place…</option>';
     const lit = Math.round(night.lit * 100), { moonrise: up, moonset: down } = night, was = night.moon[0].alt > 0;
     const moon = up && down ? (up < down ? `up from ${hm(up)} to ${hm(down)}` : `down from ${hm(down)} to ${hm(up)}`) : up ? `rises at ${hm(up)}` : down ? `sets at ${hm(down)}` : was ? 'up all night' : 'down all night';
@@ -123,24 +123,81 @@
     const a = up ? (was && down && down < up ? 0 : night.frac(up)) : was ? 0 : 1, b = down && (!up || down > up) ? night.frac(down) : up || was ? 1 : 1; $('moonup').style.cssText = a < b ? `left:${a * 100}%;width:${(b - a) * 100}%` : 'display:none';
     const p = Night.parts(night.start, s.tz), first = +night.start - (p.minute * 60 + p.second) * 1000 + 36e5, h = []; for (let t = first; t < night.end; t += 36e5) { const x = night.frac(t); if (x > .03 && x < .97 && (Night.parts(new Date(t), s.tz).hour % (night.end - night.start > 9 * 36e5 ? 3 : 2)) === 0) h.push(`<span style="left:${x * 100}%">${hm(new Date(t)).replace(':00', '')}</span>`); } $('hours').innerHTML = h.join('');
     $('kinds').innerHTML = [['all', 'All'], ...Object.entries(KIND), ['mine', 'My list']].map(([k, n], i) => (i === 1 ? `<button id="only" aria-pressed="${only}"></button>` : '') + `<button data-kind="${k}" data-k="${k}" aria-pressed="${k === kind}">${KIND[k] ? '<span class="dot"></span>' : ''}${n}</button>`).join('');
-    list();
+    list(); if (tab === 'week') week();
   }
-  /* clouds, from Open-Meteo. The place is rounded to a tenth of a degree before it is sent. */
-  const skies = {};
+  /* The forecast, from Open-Meteo, or from MET Norway when that one does not answer. The place is rounded to a tenth of a degree before it is sent. */
+  const skies = {}, asking = {}, failed = {}, BY = { om: '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>', no: '<a href="https://www.met.no/en" target="_blank" rel="noopener">Weather data by MET Norway</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)' };
+  const get = async u => { const r = await fetch(u, { signal: AbortSignal.timeout?.(12000) }); if (!r.ok) throw Error(r.status); return r.json(); };
+  async function openMeteo(la, lo) {
+    const u = v => `https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=${v}&timeformat=unixtime&forecast_days=16`;
+    const h = (await get(u('cloud_cover,temperature_2m,relative_humidity_2m,wind_gusts_10m,wind_speed_250hPa')).catch(e => { if (e.message !== '400') throw e; return get(u('cloud_cover')); })).hourly;
+    return { by: 'om', t: h.time.map(x => x * 1000), c: h.cloud_cover, T: h.temperature_2m, h: h.relative_humidity_2m, g: h.wind_gusts_10m, j: h.wind_speed_250hPa };
+  }
+  async function metNorway(la, lo) {
+    const s = (await get(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${la}&lon=${lo}`)).properties.timeseries, d = k => s.map(x => x.data.instant.details[k] ?? null);
+    return { by: 'no', t: s.map(x => Date.parse(x.time)), c: d('cloud_area_fraction'), T: d('air_temperature'), h: d('relative_humidity'), g: d('wind_speed').map(x => x == null ? null : x * 3.6 * 1.4) };      // steady wind only, so gusts are a guess
+  }
+  const noSky = () => example || location.hostname.endsWith('claude.ai') || location.hostname.endsWith('claudeusercontent.com');
+  async function forecast() {                                      // one question an hour for each place; the last answer is kept for places with no signal
+    if (noSky()) return null; const s = site(), la = s.lat.toFixed(1), lo = s.lon.toFixed(1), key = la + ',' + lo, now = Date.now();
+    if (!skies[key]) { const k = Store.get('sky.forecast', null); if (k?.key === key && now - k.at < 1728e5) skies[key] = k; }
+    if (skies[key] && now - skies[key].at < 36e5) return skies[key];
+    if (now - failed[key] < 6e4) return skies[key] || null;
+    return asking[key] ??= openMeteo(la, lo).catch(() => metNorway(la, lo)).then(w => { w.key = key; w.at = Date.now(); Store.put('sky.forecast', w); return skies[key] = w; }, () => { failed[key] = Date.now(); return skies[key] || null; }).finally(() => delete asking[key]);
+  }
+  const near = t => hm(new Date(Math.round(t / 18e5) * 18e5)).replace(':00', '');
+  const range = (a, b) => { const x = near(a), y = near(b); return (x.slice(-3) === y.slice(-3) ? x.slice(0, -3) : x) + ' to ' + y; };
+  const cover = l => l.clear && l.clear[1] - l.clear[0] >= l.b - l.a - 18e5 ? 'Clear all night' : l.clear && l.clear[1] - l.clear[0] >= 36e5 ? `Clear about ${range(...l.clear)}` : l.cloud > 75 ? 'Cloudy all night' : `Mostly cloudy, about ${Math.round(l.cloud / 10) * 10}% covered`;
+  const veil = (n, w) => { const st = []; for (let i = 0; i <= 24; i++) { const c = Week.at(w, 'c', +n.start + (n.end - n.start) * i / 24); st.push(`color-mix(in srgb,var(--ink) ${c == null ? 0 : Math.round(c * .85)}%,transparent) ${(i / 24 * 100).toFixed(1)}%`); } return `linear-gradient(90deg,${st})`; };
+  const kept = w => Date.now() - w.at > 72e5 ? ` Forecast kept from ${Math.round((Date.now() - w.at) / 36e5)} hours ago.` : '';
   async function weather() {
-    const s = site(), n = night, la = s.lat.toFixed(1), lo = s.lon.toFixed(1), key = la + ',' + lo, away = (n.end - Date.now()) / 864e5; $('clouds').style.background = 'none';
-    if (example || location.hostname.endsWith('claude.ai') || location.hostname.endsWith('claudeusercontent.com') || away < 0 || away > 15) return;
-    let w = skies[key]; if (!w || Date.now() - w.at > 36e5) {
-      try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=cloud_cover&timeformat=unixtime&forecast_days=16`); if (!r.ok) throw 0; const j = await r.json(); w = skies[key] = { at: Date.now(), t: j.hourly.time.map(x => x * 1000), c: j.hourly.cloud_cover }; } catch { if (!w) { if (n === night && $('wx')) $('wx').textContent = navigator.onLine ? ' The cloud forecast did not load.' : ''; return; } }
-    }
-    if (n !== night || !$('wx')) return; const at = t => { const i = w.t.findIndex(x => x > t); return i < 1 || w.c[i] == null || w.c[i - 1] == null ? null : w.c[i - 1] + (w.c[i] - w.c[i - 1]) * (t - w.t[i - 1]) / 36e5; };
-    const st = []; for (let i = 0; i <= 24; i++) { const c = at(+n.start + (n.end - n.start) * i / 24); st.push(`color-mix(in srgb,var(--ink) ${c == null ? 0 : Math.round(c * .85)}%,transparent) ${(i / 24 * 100).toFixed(1)}%`); } $('clouds').style.background = `linear-gradient(90deg,${st})`;
-    const [a, b] = (n.astro || n.naut || [n.start, n.end]).map(Number), h = []; for (let t = a; t <= b; t += 18e5) { const c = at(t); if (c == null) return; h.push([t, c]); }
-    const avg = h.reduce((x, y) => x + y[1], 0) / h.length, runs = []; for (const [t, c] of h) { if (c > 30) { runs.push(null); continue; } const r = runs.at(-1); if (r) r[1] = t; else runs.push([t, t]); } const best = runs.filter(Boolean).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
-    const near = t => hm(new Date(Math.round(t / 18e5) * 18e5)).replace(':00', '');
-    const say = best && best[1] - best[0] >= b - a - 18e5 ? 'Clear all night' : best && best[1] - best[0] >= 36e5 ? `Clearest from about ${near(best[0])} to ${near(best[1])}` : avg > 75 ? 'Cloudy all night' : `Mostly cloudy, about ${Math.round(avg / 10) * 10}% covered`;
-    $('wx').innerHTML = ` <b>${say}.</b> <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a>`;
+    const n = night, away = (n.end - Date.now()) / 864e5; $('clouds').style.background = 'none'; if (noSky() || away < 0 || away > 15) return;
+    const w = await forecast(); if (n !== night || !$('wx')) return; if (!w) { $('wx').textContent = navigator.onLine ? ' The cloud forecast did not load.' : ''; return; }
+    $('clouds').style.background = veil(n, w); const l = Week.look(n, w); if (l.known) $('wx').innerHTML = ` <b>${cover(l)}.</b>${kept(w)} ${BY[w.by]}`;
   }
+
+  /* ---------- the nights ahead ---------- */
+  const NIGHTS = 10; let tab = 'sky', ahead = null;
+  const us = () => /-(US|LR)\b/i.test(navigator.language) || /^(America\/(New_York|Detroit|Chicago|Denver|Boise|Phoenix|Los_Angeles|Anchorage|Kentucky|Indiana|Juneau|North_Dakota)|Pacific\/Honolulu)/.test(site().tz);
+  const deg = c => us() ? Math.round(c * 1.8 + 32) + '°F' : minus(Math.round(c)) + '°C', speed = k => us() ? Math.round(k / 1.609) + ' mph' : Math.round(k) + ' km/h';
+  function moonTimes(n) { const { moonrise: up, moonset: down } = n; return up && down ? (up < down ? `up ${hm(up)} to ${hm(down)}` : `down ${hm(down)} to ${hm(up)}`) : up ? `rises at ${hm(up)}` : down ? `sets at ${hm(down)}` : n.moon[0].alt > 0 ? 'up all night' : 'down all night'; }
+  const dayName = (n, i) => i ? day(...n.date, { weekday: 'short', month: 'short', day: 'numeric' }) : 'Tonight';
+  const shadeOf = n => { const st = []; for (let i = 0; i <= 40; i++) { const a = n.sun[Math.round(i / 40 * n.n)]; st.push(`${P.red ? `rgb(${Math.round(20 + 110 * Math.max(0, Math.min(1, (a + 18) / 18)))},0,0)` : mixSky(a)} ${i * 2.5}%`); } return `linear-gradient(90deg,${st})`; };
+  const moonBar = n => { const { moonrise: up, moonset: down } = n, was = n.moon[0].alt > 0, A = up ? n.frac(up) : null, B = down ? n.frac(down) : null, out = A == null && B == null ? (was ? [[0, 1]] : []) : A == null ? [[0, B]] : B == null ? [[A, 1]] : A < B ? [[A, B]] : [[0, B], [A, 1]]; return out.filter(x => x[1] > x[0]); };
+  const hourMarks = n => { const s = site(), p = Night.parts(n.start, s.tz), first = +n.start - (p.minute * 60 + p.second) * 1000 + 36e5, h = []; for (let t = first; t < n.end; t += 36e5) { const x = n.frac(t); if (x > .03 && x < .97 && Night.parts(new Date(t), s.tz).hour % (n.end - n.start > 9 * 36e5 ? 3 : 2) === 0) h.push([x, hm(new Date(t)).replace(':00', '')]); } return h; };
+  function nights() {
+    const s = site(), t = tonight(), key = JSON.stringify([s, t]); if (ahead?.key !== key) ahead = { key, n: [...Array(NIGHTS)].map((_, i) => { const d = new Date(Date.UTC(t[0], t[1] - 1, t[2] + i)); return Night.build(s, d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); }) }; return ahead.n;
+  }
+  async function week() {
+    const ns = nights(), key = ahead.key; drawWeek(ns, skies[site().lat.toFixed(1) + ',' + site().lon.toFixed(1)], !noSky()); const w = await forecast(); if (tab === 'week' && ahead.key === key) drawWeek(ns, w, false);
+  }
+  function drawWeek(ns, w, waiting) {
+    const L = ns.map((n, i) => Week.look(n, w, i ? 0 : Date.now())), rated = L.map((l, i) => ({ l, i })).filter(x => x.l.score != null), top = [...rated].sort((a, b) => b.l.score - a.l.score || a.i - b.i), good = top.filter(x => x.l.score >= 5).slice(0, 3).sort((a, b) => a.i - b.i), name = i => i ? day(...ns[i].date, { weekday: 'long' }) + (i > 6 ? ', ' + day(...ns[i].date, { month: 'short', day: 'numeric' }) : '') : 'tonight', and = a => a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1), cap = t => t[0].toUpperCase() + t.slice(1);
+    const nm = Astronomy.SearchMoonPhase(0, new Date(+ns[0].start - 864e5), 40)?.date, nd = nm && Night.parts(nm, site().tz), dark = nd ? `The Moon is new on ${day(nd.year, nd.month, nd.day, { month: 'long', day: 'numeric' })}, so skies are darkest around then.` : '';
+    let head, more; const best = top[0];
+    if (!rated.length) { head = waiting ? 'Checking the forecast…' : 'Moon only for now'; more = waiting ? '' : example ? 'Set your own place in Settings to see the weather.' : noSky() ? 'This copy of the page can’t load the weather.' : navigator.onLine ? 'The weather forecast did not load. Try again in a while.' : 'You are offline, so there is no weather.'; }
+    else if (good.length) { head = `Best: ${and(good.map(x => name(x.i)))}`; const b = [...good].sort((x, y) => y.l.score - x.l.score)[0]; more = b.l.window ? `${cap(name(b.i))} looks best of all, about ${range(...b.l.window)}.` : ''; }
+    else { head = `No good night in the next ${rated.length}`; more = best.l.score >= 1.5 ? `The best chance is ${name(best.i)}${best.l.window ? `, about ${range(...best.l.window)}` : ''}.` : 'Clouds cover them all.'; }
+    $('w-sum').innerHTML = `<h2>${head}</h2><p>${[more, dark].filter(Boolean).join(' ')}</p>`;
+    $('w-hours').innerHTML = hourMarks(ns[0]).map(([x, t]) => `<span style="left:${x * 100}%">${t}</span>`).join('');
+    $('w-rows').innerHTML = ns.map((n, i) => {
+      const l = L[i], s = l.score, lit = Math.round(n.lit * 100), a = l.window, over = l.pts.length < 2;
+      const say = over ? 'Nearly over' : l.known ? cover(l) : w ? 'No forecast this far ahead' : 'Weather not known', bits = [];
+      if (a && !(l.clear && a[0] === l.clear[0] && a[1] === l.clear[1])) bits.push(`best <b>${range(...a)}</b>`);
+      if (l.score >= 4 && l.dark < .68) bits.push('bright Moon, so planets are the pick');
+      if (l.low != null) bits.push(`low ${deg(l.low)}`); if (l.gust > 24) bits.push(`gusts to ${speed(l.gust)}`); if (l.dew && l.known) bits.push(l.low < 0 ? 'frost likely' : 'dew likely');
+      if (l.known && l.cloud < 70 && l.jet != null) { if (l.jet > 150) bits.push('planets may shimmer'); else if (l.jet < 80) bits.push('steady air for planets'); }
+      return `<li class="night" ${s == null ? '' : `style="--q:${Math.round(18 + 82 * Math.min(1, s / 8))}%"`}><button data-night="${i}"><span class="top"><span class="tile${s == null ? ' none' : s < 4 ? ' low' : ''}">${s == null ? '–' : s.toFixed(s >= 9.95 || s < .05 ? 0 : 1)}</span><span class="nm"><b>${dayName(n, i)}${i > 5 && l.known ? ' <em>less certain</em>' : ''}</b><span>${say}</span></span><span class="at mo"><canvas data-moon="${i}" width="66" height="66"></canvas><span><b>${lit}%</b>Moon</span></span></span><span class="nbar" style="background:${shadeOf(n)}">${w ? `<i class="cl" style="background:${veil(n, w)}"></i>` : ''}${hourMarks(n).map(([x]) => `<i class="tk" style="left:${x * 100}%"></i>`).join('')}${moonBar(n).map(([p, q]) => `<i class="mn" style="left:${p * 100}%;width:${(q - p) * 100}%;opacity:${(.3 + .7 * n.lit).toFixed(2)}"></i>`).join('')}</span><span class="hrs">Moon ${moonTimes(n)}${bits.length ? '<br>' + cap(bits.join(', ').replace(/^<b>/, '')) : ''}</span></button></li>`;
+    }).join('');
+    for (const c of $('w-rows').querySelectorAll('canvas')) { const x = c.getContext('2d'); x.translate(33, 33); SkyMap.moon(x, 30, ns[+c.dataset.moon].phase, P); }
+    $('w-foot').innerHTML = `Each night gets 0 to 10 for faint galaxies and nebulae: clear sky first, then how much the Moon lights it up from ${esc(site().name)}, then wind. The Moon and planets stay good on any clear night. White on the bar is cloud, and the line under it is the Moon. Press a night to see what is out.${w ? kept(w) + ' ' + BY[w.by] : ''}`;
+  }
+  function go(to) {
+    tab = to; document.body.dataset.tab = to; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === to); $('week').hidden = to !== 'week'; $('main').hidden = $('sum').hidden = to === 'week'; scrollTo(0, 0);
+    if (to === 'week') { $('title').textContent = 'Nights ahead'; week(); } else { frame(); SkyMap.resize(); map(); }
+  }
+  $('tabs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tab !== tab) go(b.dataset.tab); };
+  $('w-rows').onclick = e => { const b = e.target.closest('[data-night]'); if (!b) return; const i = +b.dataset.night, w = skies[site().lat.toFixed(1) + ',' + site().lon.toFixed(1)]; offset = i; compute(); const a = Week.look(night, w, i ? 0 : Date.now()).window; if (a && !live) f = night.frac((a[0] + a[1]) / 2); go('sky'); };
   function mixSky(a) { const s = [[-18, [29, 27, 62]], [-12, [48, 52, 112]], [-6, [104, 100, 160]], [0, [236, 170, 140]]]; let i = 0; while (i < 2 && a > s[i + 1][0]) i++; const q = Math.min(1, Math.max(0, (a - s[i][0]) / (s[i + 1][0] - s[i][0]))); return `rgb(${s[i][1].map((v, j) => Math.round(v + (s[i + 1][1][j] - v) * q))})`; }
   const again = () => { compute(); frame(); };
 
