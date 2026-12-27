@@ -129,6 +129,7 @@ const SkyMap = (Night => {
   function mark(c, o, p, P, zoom, picked) {
     const col = P[o.k], r = o.k === 'p' ? (o.id === 'Moon' ? 8 : 5.5) : 3 + (o.score || 0) * .26 + Math.log2(zoom); c.save(); c.translate(p.x, p.y);
     if (picked) { c.strokeStyle = P.pick; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r + 6, 0, TAU); c.stroke(); }
+    if (o.k === 's') return c.restore();                           // a star: it is already drawn, so only the ring
     c.fillStyle = c.strokeStyle = col; c.lineWidth = 1.7;
     if (o.k === 'p') {
       if (o.id === 'Moon') { c.rotate((turned - 180) * rad); moon(c, r, o.phase, P); } else { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); if (o.id === 'Saturn') { c.rotate(-.4); c.beginPath(); c.ellipse(0, 0, r * 1.9, r * .6, 0, 0, TAU); c.stroke(); } }

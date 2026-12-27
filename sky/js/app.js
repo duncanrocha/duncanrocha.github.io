@@ -24,7 +24,7 @@
 
   let dso, comets = [], night, all = [], byId = {}, f = .3, live = false, kind = 'all', only = false, open = {}, vs, offset = 0, shown = [], picked = null, views = null, iss = null, passes = [];
   const time = () => new Date(+night.start + f * (night.end - night.start)), idx = () => Math.round(f * night.n);
-  const pal = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue('--' + k).trim(); return { red: 'red' in document.documentElement.dataset, p: v('p'), n: v('n'), g: v('g'), c: v('c'), m: v('m'), moon: v('moon'), ink: v('ink'), soft: v('soft'), pick: v('pick'), star: v('star'), line: v('cline'), line2: v('cname'), grid: v('grid'), rim: v('rim'), milky: v('milky'), trees: v('trees'), halo: v('halo'), moonDark: v('moondark'), panel: v('panel'), font: v('font') }; };
+  const pal = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue('--' + k).trim(); return { red: 'red' in document.documentElement.dataset, p: v('p'), n: v('n'), g: v('g'), c: v('c'), m: v('m'), moon: v('moon'), s: v('ink'), ink: v('ink'), soft: v('soft'), pick: v('pick'), star: v('star'), line: v('cline'), line2: v('cname'), grid: v('grid'), rim: v('rim'), milky: v('milky'), trees: v('trees'), halo: v('halo'), moonDark: v('moondark'), panel: v('panel'), font: v('font') }; };
   let P = pal();
 
   const tonight = () => {                                          // the night going on now, or the next one
@@ -114,14 +114,18 @@
     const m = Night.enu(t, site()), s = site(), c = [...starList.filter(q => q.n && q.mag < 1.4), ...['Venus', 'Mars', 'Jupiter', 'Saturn'].map(p => ({ n: p, v: byId[p].pos[i].v }))].map(q => ({ ...q, ...Night.altaz(m, q.v) })).filter(q => q.alt > 20 && q.alt < 75 && q.alt > Night.floor(s, q.az) + 3);
     let best = null; const sep = (a, b) => Math.acos(Math.min(1, Night.dot(a.v, b.v))) * 57.3;
     for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) for (let d = b + 1; d < c.length; d++) { const q = Math.min(sep(c[a], c[b]), sep(c[a], c[d]), sep(c[b], c[d])); if (!best || q > best[0]) best = [q, c[a], c[b], c[d]]; }
-    return best && best[0] > 25 ? `Align on ${best.slice(1).map((q, j) => (j === 2 ? 'and ' : '') + `<b>${esc(q.n)}</b> (${SHORT[way(q.az)]})`).join(', ')} at ${hm(t)}.` : `Fewer than three bright stars are well placed at ${hm(t)}.`;
+    return best && best[0] > 25 ? `Align on ${best.slice(1).map((q, j) => `<button data-star="${esc(q.n)}" aria-pressed="${picked === q.n || picked === 'star:' + q.n}">${esc(q.n)} <span>${SHORT[way(q.az)]}</span></button>`).join(' ')}` : `Fewer than three bright stars are well placed at ${hm(t)}.`;
   }
   /* the object picked on the map: its name and two buttons above the map */
   let follow = false; const CLOSE = 4;
   function chosen(r, p) {
     $('pick').classList.toggle('on', !!r); $('pick').inert = !r; if (!r) return; const s = r.best && r.o.v != null && r.best.q ? r.best.score.toFixed(1) + ' tonight' : '';
     $('pick').dataset.k = r.o.k; $('pick').dataset.id = r.o.id; $('pk-n').textContent = label(r.o); const next = r.iss && !p && (cross(+time()) || passes.find(x => x.t0 > time()) || passes.at(-1)); $('pk-s').textContent = next ? `crosses at ${hm(new Date(next.top.t))}` : [s, r.iss && p && !p.lit ? 'in shadow' : '', p && p.alt > 0 ? `${Math.round(p.alt)}° high, ${SHORT[way(p.az)]}` : 'not up now'].filter(Boolean).join(' · ');
-    $('pk-zoom').textContent = follow ? 'Zoom out' : 'Zoom in'; $('pk-zoom').disabled = !(p && p.alt > 0);
+    $('pk-more').hidden = !!r.star; $('pk-zoom').textContent = follow ? 'Zoom out' : 'Zoom in'; $('pk-zoom').disabled = !(p && p.alt > 0);
+  }
+  function star(id) {                                              // a bright star, picked from the alignment line
+    const n = id.slice(5), q = starList.find(x => x.n === n); if (!q) return null; const h = night.mats.map(m => Night.altaz(m, q.v));
+    return byId[id] = { star: true, o: { id, n, k: 's' }, v: q.v, alt: h.map(x => x.alt), az: h.map(x => x.az), spans: [], best: null };
   }
   function choose(id) { if (id !== picked) { const was = follow; follow = false; picked = id; map(); if (was) zoomTo(); } }
   const ms = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
@@ -131,6 +135,7 @@
     if (ms()) { SkyMap.glide(v, p.az, z, ms()).then(() => map()); chosen(r, p); } else { SkyMap.glide(v, p.az, z, 0); map(); }
   }
   function map(t = time(), i = idx()) {
+    if (picked && !byId[picked] && picked.startsWith('star:')) star(picked);
     const extra = picked && byId[picked] && !byId[picked].iss && !shown.includes(byId[picked]) ? [byId[picked]] : [];
     const mine = {}, cap = kind === 'all' && !$('find').value ? { p: 9, m: 4, n: 14, g: 12, c: 12 } : { p: 9, m: 20, n: 40, g: 40, c: 40 }, fame = r => (r.best?.score || 0) + (r.o.n ? 1.5 : 0) + (/^M\d/.test(r.o.id) ? 1 : 0);
     const objects = [...shown, ...extra].filter(r => r.spans.length ? upAt(r) || r.o.id === picked : r.o.id === picked).map(r => ({ id: r.o.id, k: r.o.k, v: r.pos ? r.pos[i].v : r.v, score: r.best?.score || 0, fame: fame(r), label: r.o.id === 'Moon' ? 'Moon' : r.o.n && r.o.n.length < 20 ? r.o.n : r.o.id, phase: night.phase })).sort((a, b) => b.fame - a.fame).filter(o => o.id === picked || (mine[o.k] = (mine[o.k] || 0) + 1) <= cap[o.k] * SkyMap.zoom ** 2).sort((a, b) => (b.k === 'p') - (a.k === 'p') || b.fame - a.fame);
@@ -408,7 +413,8 @@
   const loose = () => { if (follow) { follow = false; $('pk-zoom').textContent = 'Zoom in'; } };      // once you move the map yourself, it stops following the object
   const faced = () => { $('face').textContent = 'Facing ' + WAYS[way(SkyMap.turned)][0]; const far = SkyMap.zoom > 1.02; $('level').hidden = !far && Math.abs(SkyMap.turned - 180) < 1; $('level').textContent = far ? 'Whole sky' : 'Straighten'; };      // the direction at the bottom of the map
   $('face').onclick = () => { loose(); SkyMap.face((Math.floor(SkyMap.turned / 90 + .01) + 1) * 90); faced(); };
-  $('level').onclick = wholeSky; $('pk-zoom').onclick = () => follow ? wholeSky() : zoomTo(); $('pk-more').onclick = () => { if (picked === 'ISS') { type = 'iss'; go('events'); } else sheet(picked); };
+  $('level').onclick = wholeSky; $('pk-zoom').onclick = () => follow ? wholeSky() : zoomTo(); $('align').onclick = e => { const b = e.target.closest('[data-star]'); if (!b) return; const n = b.dataset.star, id = byId[n] ? n : 'star:' + n; if (picked === id) { picked = null; if (follow) wholeSky(); } else choose(id); tick(); if (cv.getBoundingClientRect().top < 0) scrollTo(0, 0); };
+  $('pk-more').onclick = () => { if (picked === 'ISS') { type = 'iss'; go('events'); } else sheet(picked); };
   $('in').onclick = () => { loose(); SkyMap.scale(1.5); map(); }; $('out').onclick = () => { loose(); SkyMap.scale(1 / 1.5); map(); };
   const pts = new Map(); let moved = 0, slack = 0;                  // slack: how far two fingers must turn before the map does
   let turnBy = 0; cv.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });      // two fingers turn the map, one still scrolls the page
@@ -425,7 +431,7 @@
     if (big() && moved > 9) { loose(); const o = [...pts].find(([k]) => k !== e.pointerId); if (o) { const q = o[1], d0 = Math.hypot(a[0] - q[0], a[1] - q[1]), d1 = Math.hypot(b[0] - q[0], b[1] - q[1]); if (d0 > 10) SkyMap.scale(d1 / d0, (b[0] + q[0]) / 2, (b[1] + q[1]) / 2), faced(); SkyMap.pan((b[0] - a[0]) / 2, (b[1] - a[1]) / 2); } else SkyMap.pan(b[0] - a[0], b[1] - a[1]); }
     pts.set(e.pointerId, b);
   });
-  cv.addEventListener('pointerup', e => { const n = pts.size; pts.delete(e.pointerId); if (big() && moved > 9) map(); if (n === 1 && moved < 9) { const id = SkyMap.near(...xy(e)); if (id) choose(id); else if (picked) { picked = null; if (follow) wholeSky(); else map(); } } });
+  cv.addEventListener('pointerup', e => { const n = pts.size; pts.delete(e.pointerId); if (big() && moved > 9) map(); if (n === 1 && moved < 9) { const id = SkyMap.near(...xy(e)); if (id) choose(id); else if (picked) { picked = null; if (follow) wholeSky(); else map(); } for (const b of $('align').querySelectorAll('[data-star]')) b.setAttribute('aria-pressed', picked === b.dataset.star || picked === 'star:' + b.dataset.star); } });
   cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
   cv.addEventListener('wheel', e => { if (big()) { e.preventDefault(); loose(); SkyMap.scale(Math.exp(-e.deltaY / 400), ...xy(e)); } }, { passive: false });
 

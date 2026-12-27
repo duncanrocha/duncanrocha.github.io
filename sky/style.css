@@ -61,7 +61,7 @@ button[aria-pressed=true] .dot{--k:var(--on)}
 .bar u{position:absolute;top:-3px;width:3px;height:18px;margin-inline-start:-1.5px;border-radius:2px;background:var(--k);box-shadow:0 0 0 2px var(--bg)}
 .bar::after{content:'';position:absolute;inset-block:-4px;left:calc(var(--t,0)*100%);width:2px;margin-inline-start:-1px;background:var(--pick);opacity:.75}
 .hrs{display:block;font-size:14px;color:var(--soft);margin-top:6px}.hrs b{color:var(--ink);font-weight:600}
-#align{padding:4px 16px 0}#align b{color:var(--ink);font-weight:600}
+#align{padding:4px 16px 0}#align button{min-height:36px;padding:4px 11px;margin:2px 0;border-radius:18px;font-size:14.5px}#align button span{font-weight:400;opacity:.75}
 .more{margin:12px 16px 4px}.empty{margin:16px;padding:16px 18px;background:var(--panel);border-radius:14px}
 footer{padding:24px 16px 36px}
 
