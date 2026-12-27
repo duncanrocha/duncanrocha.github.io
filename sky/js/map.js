@@ -38,6 +38,12 @@ const SkyMap = (Night => {
     return [1, 2].map(k => `rgb(${mix(stops[i][k], stops[i + 1][k], f)})`);
   }
 
+  const puffs = {}, soft = document.createElement('canvas');
+  function glow(col) {
+    if (puffs[col]) return puffs[col]; const k = document.createElement('canvas'); k.width = k.height = 64; const g = k.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    f.addColorStop(0, col); f.addColorStop(.45, col + 'b0'); f.addColorStop(1, col + '00'); g.fillStyle = f; g.fillRect(0, 0, 64, 64); return puffs[col] = k;
+  }
+
   /* s: {time, sun, objects: [{id, v, k, label, score, big}], picked, pal, path: [vectors by hour], site} */
   function draw(s) {
     if (!night || !W) return; last = s; mat = Night.enu(s.time, s.site);
@@ -50,8 +56,9 @@ const SkyMap = (Night => {
     const dim = Math.min(1, Math.max(0, (-s.sun - 4) / 10)), on = p => p.u > -.02 && p.x > -30 && p.y > -30 && p.x < W + 30 && p.y < H + 30;
 
     if (dim > .2) {                                                // Milky Way
-      c.fillStyle = P.milky; const r = 2.6 * rad / 2 * big;
-      for (const m of milky) { const p = spot(m.v); if (!on(p)) continue; c.globalAlpha = (.028 + .018 * m.l) * dim; c.beginPath(); c.arc(p.x, p.y, r * (2 / (1 + p.u)), 0, TAU); c.fill(); }
+      const q4 = 5, puff = glow(P.milky); soft.width = Math.ceil(W / q4); soft.height = Math.ceil(H / q4); const m2 = soft.getContext('2d');      // drawn small and stretched: it is a blur anyway, and turning stays smooth
+      for (const m of milky) { const p = spot(m.v); if (!on(p)) continue; const q = 2.6 * rad / 2 * big * 1.5 * (2 / (1 + p.u)) / q4; m2.globalAlpha = (.05 + .032 * m.l) * dim; m2.drawImage(puff, p.x / q4 - q, p.y / q4 - q, q * 2, q * 2); }
+      c.imageSmoothingEnabled = true; c.drawImage(soft, 0, 0, soft.width * q4, soft.height * q4);
       c.globalAlpha = 1;
     }
     c.strokeStyle = P.grid; c.lineWidth = 1; c.globalAlpha = .5;    // heights of 30 and 60 degrees
@@ -61,12 +68,14 @@ const SkyMap = (Night => {
     c.stroke(); c.globalAlpha = 1;
 
     const faint = 4.6 + 1.7 * Math.log2(zoom) - (1 - dim) * 5;
+    const heaps = {};                                               // stars of one color and strength go in one stroke
     for (const q of stars) {
       if (q.mag > faint) break; const p = spot(q.v); if (!on(p)) continue;
-      const r = Math.max(.5, (3.4 - .62 * q.mag) * (.8 + .15 * zoom ** .5) * Math.min(1.1, R / 170));
-      c.fillStyle = red ? P.star : q.ci < .1 ? '#cfe0ff' : q.ci > 1.2 ? '#ffd3a8' : '#fff7ec'; c.globalAlpha = q.mag > 3.6 ? .65 : 1;
-      c.beginPath(); c.arc(p.x, p.y, Math.min(r, 4.6), 0, TAU); c.fill();
+      const r = Math.min(4.6, Math.max(.5, (3.4 - .62 * q.mag) * (.8 + .15 * zoom ** .5) * Math.min(1.1, R / 170)));
+      const col = red ? P.star : q.ci < .1 ? '#cfe0ff' : q.ci > 1.2 ? '#ffd3a8' : '#fff7ec', h = heaps[col + (q.mag > 3.6)] ??= { col, a: q.mag > 3.6 ? .65 : 1, path: new Path2D() };
+      h.path.moveTo(p.x + r, p.y); h.path.arc(p.x, p.y, r, 0, TAU);
     }
+    for (const h of Object.values(heaps)) { c.fillStyle = h.col; c.globalAlpha = h.a; c.fill(h.path); }
     c.globalAlpha = 1;
     if (s.site.trees && s.site.trees.some(h => h > 0)) {            // trees and roofs
       c.fillStyle = P.trees; c.beginPath(); c.arc(mid.x, mid.y, big + 2, 0, TAU);
@@ -93,7 +102,7 @@ const SkyMap = (Night => {
     for (let i = seen.length; i--;) mark(c, seen[i][0], seen[i][1], P, zoom, s.picked === seen[i][0].id);
     for (const [o, p] of seen) hits.push({ id: o.id, x: p.x, y: p.y });
     let count = 0; const room = (R < 200 ? 11 : 18) * zoom ** 1.3;
-    for (const [o, p] of seen.sort((a, b) => (b[0].id === s.picked) - (a[0].id === s.picked))) if (o.k === 'p' || o.id === s.picked || count < room) { if (label(o.label, p.x, p.y, `600 ${o.k === 'p' ? 13 : 12}px ${P.font}`, P[o.k], 1, o.k === 'p' ? 10 : 8, o.id === s.picked) && o.k !== 'p') count++; }
+    for (const [o, p] of seen.sort((a, b) => (b[0].id === s.picked) - (a[0].id === s.picked))) if (o.k === 'p' || o.id === s.picked || count < room) { if (label(o.label, p.x, p.y, `600 ${o.k === 'p' ? 13 : 12}px ${P.font}`, o.id === 'Moon' ? P.moon : P[o.k], 1, o.k === 'p' ? 10 : 8, o.id === s.picked) && o.k !== 'p') count++; }
     if (dim > .3) for (const q of stars) { if (!q.n || q.mag > .7 + 1.1 * zoom ** .8) continue; const p = spot(q.v); if (on(p) && p.u > .05) label(q.n, p.x, p.y, `400 11.5px ${P.font}`, P.soft, .9, 6); }
     for (const q of cons) { if (q.rank > (zoom > 1.6 ? 3 : 1)) continue; const p = spot(q.v); if (on(p) && p.u > .12) label(q.n, p.x, p.y, `italic 400 11.5px ${P.font}`, P.line2, .85); }
     c.restore();
@@ -112,7 +121,7 @@ const SkyMap = (Night => {
     if (picked) { c.strokeStyle = P.pick; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, r + 6, 0, TAU); c.stroke(); }
     c.fillStyle = c.strokeStyle = col; c.lineWidth = 1.7;
     if (o.k === 'p') {
-      if (o.id === 'Moon') moon(c, r, o.phase, P); else { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); if (o.id === 'Saturn') { c.rotate(-.4); c.beginPath(); c.ellipse(0, 0, r * 1.9, r * .6, 0, 0, TAU); c.stroke(); } }
+      if (o.id === 'Moon') { c.rotate((turned - 180) * rad); moon(c, r, o.phase, P); } else { c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); if (o.id === 'Saturn') { c.rotate(-.4); c.beginPath(); c.ellipse(0, 0, r * 1.9, r * .6, 0, 0, TAU); c.stroke(); } }
     } else if (o.k === 'm') { c.beginPath(); c.arc(-r * .5, r * .5, r * .55, 0, TAU); c.fill(); c.globalAlpha = .7; c.beginPath(); c.moveTo(-r * .3, r * .1); c.lineTo(r * 1.4, -r * 1.4); c.moveTo(0, r * .5); c.lineTo(r * 1.5, -r * .5); c.stroke(); }
     else if (o.k === 'g') { c.rotate(-.6); c.globalAlpha = .35; c.beginPath(); c.ellipse(0, 0, r * 1.25, r * .55, 0, 0, TAU); c.fill(); c.globalAlpha = 1; c.stroke(); }
     else if (o.k === 'n') { const q = r * .8; c.globalAlpha = .4; c.beginPath(); c.roundRect(-q, -q, q * 2, q * 2, q * .35); c.fill(); c.globalAlpha = 1; c.stroke(); }
@@ -121,16 +130,19 @@ const SkyMap = (Night => {
   }
   function moon(c, r, phase, P) {                                  // phase 0 new, 180 full; lit side to the west while it grows
     c.fillStyle = P.moonDark; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill();
-    const grow = phase < 180, k = Math.cos(phase * rad); c.fillStyle = P.p; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !grow); c.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, grow ? k > 0 : k < 0); c.fill();
-    c.strokeStyle = P.p; c.lineWidth = .8; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
+    const grow = phase < 180, k = Math.cos(phase * rad); c.fillStyle = P.moon; c.beginPath(); c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2, !grow); c.ellipse(0, 0, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, grow ? k > 0 : k < 0); c.fill();
+    c.strokeStyle = P.moon; c.lineWidth = .8; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke();
   }
 
   const near = (x, y) => { let b = null, d = 26; for (const h of hits) { const q = Math.hypot(h.x - x, h.y - y); if (q < d) { d = q; b = h; } } return b && b.id; };
   function hold() { const m = R * (zoom - 1) + 10; ox = Math.min(m, Math.max(-m, ox)); oy = Math.min(m, Math.max(-m, oy)); if (zoom === 1) ox = oy = 0; }
   function scale(f, x = W / 2, y = H / 2) { const z = Math.min(9, Math.max(1, zoom * f)), k = z / zoom; ox = (x - W / 2) * (1 - k) + ox * k; oy = (y - H / 2) * (1 - k) + oy * k; zoom = z; hold(); again(); }
   function pan(dx, dy) { ox += dx; oy += dy; hold(); again(); }
-  function face(az) { turned = az; again(); }
+  function face(az) { turned = (az % 360 + 360) % 360; again(); }
+  function twist(deg, x, y) {                                    // clockwise, around a point such as the middle of two fingers
+    const a = deg * rad, c = Math.cos(a), s = Math.sin(a), dx = W / 2 + ox - x, dy = H / 2 + oy - y; ox = x + dx * c - dy * s - W / 2; oy = y + dx * s + dy * c - H / 2; hold(); face(turned + deg);
+  }
   function reset() { zoom = 1; ox = oy = 0; again(); }
-  const again = () => last && draw(last);
-  return { init, load, forNight, draw, resize, near, scale, pan, face, reset, again, moon, mark, get zoom() { return zoom; } };
+  let due = false; const again = () => { if (last && !due) { due = true; requestAnimationFrame(() => { due = false; draw(last); }); } };
+  return { init, load, forNight, draw, resize, near, scale, pan, face, twist, reset, again, moon, mark, get zoom() { return zoom; }, get turned() { return turned; } };
 })(Night);

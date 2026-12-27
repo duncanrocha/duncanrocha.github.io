@@ -24,7 +24,7 @@
 
   let dso, comets = [], night, all = [], byId = {}, f = .3, live = false, kind = 'all', only = false, open = {}, vs, offset = 0, shown = [], picked = null, views = null;
   const time = () => new Date(+night.start + f * (night.end - night.start)), idx = () => Math.round(f * night.n);
-  const pal = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue('--' + k).trim(); return { red: 'red' in document.documentElement.dataset, p: v('p'), n: v('n'), g: v('g'), c: v('c'), m: v('m'), ink: v('ink'), soft: v('soft'), pick: v('pick'), star: v('star'), line: v('cline'), line2: v('cname'), grid: v('grid'), rim: v('rim'), milky: v('milky'), trees: v('trees'), halo: v('halo'), moonDark: v('moondark'), panel: v('panel'), font: v('font') }; };
+  const pal = () => { const s = getComputedStyle(document.documentElement), v = k => s.getPropertyValue('--' + k).trim(); return { red: 'red' in document.documentElement.dataset, p: v('p'), n: v('n'), g: v('g'), c: v('c'), m: v('m'), moon: v('moon'), ink: v('ink'), soft: v('soft'), pick: v('pick'), star: v('star'), line: v('cline'), line2: v('cname'), grid: v('grid'), rim: v('rim'), milky: v('milky'), trees: v('trees'), halo: v('halo'), moonDark: v('moondark'), panel: v('panel'), font: v('font') }; };
   let P = pal();
 
   const tonight = () => {                                          // the night going on now, or the next one
@@ -197,7 +197,7 @@
     const when = !r.spans.length ? (r.top < (site().low ?? 10) ? `Never gets high enough to see from ${esc(site().name)}.` : 'Not up while the sky is dark tonight.') : `Out ${span(r)}. Best at <b>${hm(night.t(b.i))}</b>, ${Math.round(r.alt[b.i])}° high in the ${WAYS[way(r.az[b.i])][0]}.`;
     const yr = id === 'Moon' || o.k === 'm' ? null : Night.year(o, site(), cfg.scope, vs, night.date[0]), con = o.c && names[o.c];
     const goto_ = o.k === 'p' ? 'Pick it from the planet list' : o.k === 'm' ? 'Enter the position below' : [o.id.replace(/^M(\d)/, 'M $1'), o.x].filter(Boolean).join(' or ');
-    $('sheet').dataset.k = o.k; $('sheet').innerHTML = `<div class="bar-top"><button data-close>‹ Back to the list</button></div>
+    $('sheet').dataset.k = o.k; $('sheet').dataset.id = id; $('sheet').innerHTML = `<div class="bar-top"><button data-close>‹ Back to the list</button></div>
       <div class="hero"><div><h2 id="s-name">${esc(label(o))}</h2><p>${esc([o.n && !'pm'.includes(o.k) ? o.id : '', o.x, o.t, con ? 'in ' + con : ''].filter(Boolean).join(' · '))}</p></div>${scored ? `<div class="score"><b>${b.score.toFixed(b.score >= 9.95 ? 0 : 1)}</b>${word(b.score)}</div>` : ''}</div>
       <div class="acts"><button id="want" aria-pressed="${!!m.want}">${m.want ? 'On my list' : 'Add to my list'}</button><button id="seen" aria-pressed="${!!m.seen}">${m.seen ? 'Seen ' + esc(day(...m.seen.split('-').map(Number), { month: 'short', day: 'numeric' })) : 'Mark as seen'}</button></div>
       <div class="blk" id="note-b" ${m.seen || m.note ? '' : 'hidden'}><label for="note" class="soft">What you saw</label><textarea id="note" rows="2">${esc(m.note || '')}</textarea></div>
@@ -285,13 +285,22 @@
   const cv = $('map'), big = () => document.body.classList.contains('full');
   function full(on) { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Close' : 'Full map'; SkyMap.reset(); SkyMap.resize(); map(); }
   $('full').onclick = () => full(!big()); addEventListener('keydown', e => e.key === 'Escape' && big() && !$('sheet').open && full(false));
-  let facing = 180; $('face').onclick = () => { facing = (facing + 90) % 360; $('face').textContent = 'Facing ' + WAYS[facing / 45][0]; SkyMap.face(facing); };
+  const faced = () => { $('face').textContent = 'Facing ' + WAYS[way(SkyMap.turned)][0]; $('level').hidden = Math.abs(SkyMap.turned - 180) < 1; };      // the direction at the bottom of the map
+  $('face').onclick = () => { SkyMap.face((Math.floor(SkyMap.turned / 90 + .01) + 1) * 90); faced(); };
+  $('level').onclick = () => { SkyMap.face(180); faced(); };
   $('in').onclick = () => { SkyMap.scale(1.5); map(); }; $('out').onclick = () => { SkyMap.scale(1 / 1.5); map(); };
-  const pts = new Map(); let moved = 0;
+  const pts = new Map(); let moved = 0, slack = 0;                  // slack: how far two fingers must turn before the map does
+  let turnBy = 0; cv.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });      // two fingers turn the map, one still scrolls the page
+  cv.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
   const xy = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-  cv.addEventListener('pointerdown', e => { if (!pts.size) moved = 0; pts.set(e.pointerId, xy(e)); if (big()) cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointerdown', e => { if (!pts.size) moved = 0; pts.set(e.pointerId, xy(e)); if (pts.size > 1) { moved = 99; slack = big() ? 7 : 2; } if (big() || pts.size > 1) for (const k of pts.keys()) try { cv.setPointerCapture(k); } catch { /* that finger has left */ } });
   cv.addEventListener('pointermove', e => {
     const a = pts.get(e.pointerId); if (!a) return; const b = xy(e); moved += Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const other = pts.size === 2 && [...pts].find(([k]) => k !== e.pointerId)[1];
+    if (other) {
+      let d = (Math.atan2(b[1] - other[1], b[0] - other[0]) - Math.atan2(a[1] - other[1], a[0] - other[0])) * 180 / Math.PI; d -= 360 * Math.round(d / 360);
+      if (slack > 0) { turnBy += d; if (Math.abs(turnBy) > slack) { slack = 0; turnBy = 0; } } else { SkyMap.twist(d, (b[0] + other[0]) / 2, (b[1] + other[1]) / 2); faced(); }
+    } else turnBy = 0;
     if (big()) { const o = [...pts].find(([k]) => k !== e.pointerId); if (o) { const q = o[1], d0 = Math.hypot(a[0] - q[0], a[1] - q[1]), d1 = Math.hypot(b[0] - q[0], b[1] - q[1]); if (d0 > 10) SkyMap.scale(d1 / d0, (b[0] + q[0]) / 2, (b[1] + q[1]) / 2); SkyMap.pan((b[0] - a[0]) / 2, (b[1] - a[1]) / 2); } else SkyMap.pan(b[0] - a[0], b[1] - a[1]); }
     pts.set(e.pointerId, b);
   });
