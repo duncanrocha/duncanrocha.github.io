@@ -49,7 +49,7 @@
   function status(r) {
     if (!r.spans.length) return ['Not up', 'tonight'];
     const p = altNow(r); if (upAt(r)) return [Math.round(p.alt) + '°', 'high, ' + SHORT[way(p.az)]];
-    const next = r.spans.find(s => s[0] > time()); return next ? [hm(next[0]), 'comes up'] : ['Gone', 'after ' + hm(r.spans.at(-1)[1])];
+    const next = r.spans.find(s => s[0] > time()); return next ? [hm(next[0]), p.alt > Night.floor(site(), p.az) ? 'once it’s dark' : 'comes up'] : ['Gone', 'after ' + hm(r.spans.at(-1)[1])];
   }
 
   /* one row: rating, name, where it is now, and a bar on the same scale as the slider. Brighter bar, better view. */
@@ -222,7 +222,7 @@
   $('sheet').addEventListener('close', () => { const li = document.querySelector(`.row[data-id="${CSS.escape(picked)}"] button`); li?.focus({ preventScroll: true }); });
 
   /* ---------- settings ---------- */
-  let cities = null; const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/æ/g, 'ae').replace(/ß/g, 'ss');
+  let cities = null, towns = null; const plain = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/æ/g, 'ae').replace(/ß/g, 'ss');
   function settings() {
     const s = site(), c = cfg.scope, sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, n]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     $('set').innerHTML = `<div class="bar-top"><h2 id="set-h">Settings</h2><button data-close>Done</button></div>
@@ -254,8 +254,11 @@
     const t = e.target, s = site();
     if (t.dataset.tree) { s.trees ??= Array(8).fill(0); s.trees[+t.dataset.tree] = +t.value; t.nextElementSibling.textContent = t.value + '°'; save(); soon(); }
     if (t.id === 'city') {
+      if (!cities) {                                                 // read the box again once the towns are here: typing goes on meanwhile
+        $('hits').innerHTML = '<p class="soft">Loading towns…</p>';
+        try { towns ??= json('data/cities.json').then(c => { for (const x of c.c) x.push(plain(x[0])); cities = c; }); await towns; } catch { towns = null; $('hits').innerHTML = '<p class="soft">The town list did not load. Check your connection and type again.</p>'; return; }
+      }
       const q = plain(t.value.trim()), xy = q.match(/^(-?\d+(?:\.\d+)?)[°\s,]+(-?\d+(?:\.\d+)?)°?$/); if (q.length < 2) { hits = []; $('hits').innerHTML = ''; return; }
-      if (!cities) { $('hits').innerHTML = '<p class="soft">Loading towns…</p>'; try { if (!cities) { const c = await json('data/cities.json'); for (const x of c.c) x.push(plain(x[0])); cities = c; } } catch { $('hits').innerHTML = '<p class="soft">The town list did not load. Check your connection and type again.</p>'; return; } if ($('city').value !== t.value) return; }
       if (xy) { const la = +xy[1], lo = +xy[2]; if (Math.abs(la) > 90 || Math.abs(lo) > 180) return; let b = null, bd = 1e9; for (const c of cities.c) { const w = Math.hypot(c[2] - la, (((c[3] - lo + 540) % 360) - 180) * Math.cos(la * .01745)); if (w < bd) { bd = w; b = c; } } hits = [{ name: bd < .12 ? b[0] : bd < .5 ? 'Near ' + b[0] : `${la}, ${lo}`, lat: la, lon: lo, tz: cities.z[b[4]] }]; }
       else { const [n, st] = q.split(',').map(x => x.trim()); hits = cities.c.filter(c => c[5].startsWith(n) && (!st || c[1].toLowerCase().startsWith(st.slice(0, 2)))).slice(0, 6).map(c => ({ name: c[0], where: c[1], lat: c[2], lon: c[3], tz: cities.z[c[4]] })); }
       $('hits').innerHTML = hits.length ? hits.map((h, i) => `<button data-hit="${i}">${esc(h.name)}${h.where ? ', ' + esc(h.where) : ''}</button>`).join('') : '<p class="soft">No town by that name here. Latitude and longitude work too, like 40.71, -74.01.</p>';
