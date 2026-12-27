@@ -27,7 +27,7 @@ const Week = ((Night, Rate) => {
     const v = pts.map(p => p.v), k = Math.min(5, v.length); let top = 0; for (let i = 0; i + k <= v.length; i++) top = Math.max(top, mean(v.slice(i, i + k)));      // the best two hours count most
     r.score = 10 * (.7 * top + .3 * mean(v)); const peak = Math.max(...v);
     if (peak >= .3) r.window = runs(p => p.v >= .8 * peak && p.c <= 50);
-    if (r.window && r.window[1] - r.window[0] < HALF) r.window = null;
+    if (r.window && r.window[1] - r.window[0] < 2 * HALF) r.window = null;
     return r;
   }
   return { at, look, moonCost };
