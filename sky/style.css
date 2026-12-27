@@ -17,6 +17,9 @@ h1{font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 header button{font-size:14.5px;padding-inline:12px;flex:none}
 #where{font-size:14.5px;color:var(--soft);background:none;min-height:30px;padding:0;max-width:100%;font-weight:500;cursor:pointer}#where option{background:var(--panel);color:var(--ink)}
 #sum{padding:2px 16px 4px;font-size:14.5px;color:var(--soft)}#sum a{color:var(--soft)}#sum b{color:var(--ink);font-weight:600}
+#head{display:grid}#head>*{grid-area:1/1}#head:has(#pick.on) #sum{visibility:hidden}
+#pick{visibility:hidden;align-self:end;display:flex;align-items:center;gap:8px;padding:2px 16px 4px}#pick.on{visibility:visible}#pick>div{flex:1;line-height:1.25}#pk-n{display:block;font-size:17px;font-weight:700;color:var(--k);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#pk-s{font-size:14px;color:var(--soft)}#pick button{flex:none;font-size:15px}#pick button:disabled{opacity:.45;cursor:default}#pk-zoom{min-width:92px}
+.full #pick.on{position:fixed;z-index:6;inset:calc(max(10px,env(safe-area-inset-top)) + 52px) 12px auto;padding:6px 6px 6px 14px;border-radius:16px;background:var(--bg);box-shadow:0 0 0 1px var(--line)}
 .warn{color:var(--p)}
 
 #tabs{display:flex;gap:4px;margin:4px 16px 6px;padding:3px;background:var(--panel);border-radius:14px}#tabs button{flex:1;min-height:38px;padding:4px 10px;border-radius:11px;font-size:15px}#tabs button[aria-pressed=false]{color:var(--soft)}
@@ -42,7 +45,7 @@ header button{font-size:14.5px;padding-inline:12px;flex:none}
 
 #kinds{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:12px 16px 8px}#kinds button{flex:none;border-radius:22px;font-size:15px;display:flex;align-items:center;gap:7px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--k)}[data-k=g] .dot{height:7px;width:13px;rotate:-25deg}[data-k=n] .dot{border-radius:3px}[data-k=c] .dot{background:none;border:2px dotted var(--k)}
-[data-k=p]{--k:var(--p)}[data-k=n]{--k:var(--n)}[data-k=g]{--k:var(--g)}[data-k=c]{--k:var(--c)}[data-k=m]{--k:var(--m)}.row[data-id=Moon],#sheet[data-id=Moon]{--k:var(--moon)}
+[data-k=p]{--k:var(--p)}[data-k=n]{--k:var(--n)}[data-k=g]{--k:var(--g)}[data-k=c]{--k:var(--c)}[data-k=m]{--k:var(--m)}.row[data-id=Moon],#pick[data-id=Moon],#sheet[data-id=Moon]{--k:var(--moon)}
 button[aria-pressed=true] .dot{--k:var(--on)}
 #opts{display:flex;gap:8px;padding:0 16px 6px;align-items:center}#find{flex:1 1 180px}#sort{flex:none;max-width:46%}
 #rows h2{font-size:21px;font-weight:700;letter-spacing:-.01em;padding:18px 16px 2px;display:flex;align-items:center;gap:10px}#rows h2 .dot{scale:1.3}#rows h2 small{font-size:14.5px;font-weight:400;color:var(--soft);letter-spacing:0;margin-inline-start:auto}
@@ -89,7 +92,7 @@ textarea{width:100%;margin-top:10px;resize:vertical}
 
 @media(min-width:900px){
   main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);max-width:1300px;margin:auto;gap:0 20px;grid-template-rows:auto 1fr}
-  header,#sum{max-width:1300px;margin:auto}#tabs{max-width:420px;margin-inline:max(16px,calc(50vw - 634px))}
+  header,#head{max-width:1300px;margin:auto}.full #pick.on{right:auto;min-width:420px}#tabs{max-width:420px;margin-inline:max(16px,calc(50vw - 634px))}
   #sky{grid-area:1/1;position:sticky;top:0}#when{grid-area:2/1;top:calc(min(48vw,100vh - 230px));align-self:start;border:0}#map{height:min(48vw,calc(100vh - 230px))}
   #list{grid-area:1/2/3/3}
   #kinds{flex-wrap:wrap}

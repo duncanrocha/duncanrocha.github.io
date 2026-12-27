@@ -136,13 +136,26 @@ const SkyMap = (Night => {
 
   const near = (x, y) => { let b = null, d = 26; for (const h of hits) { const q = Math.hypot(h.x - x, h.y - y); if (q < d) { d = q; b = h; } } return b && b.id; };
   function hold() { const m = R * (zoom - 1) + 10; ox = Math.min(m, Math.max(-m, ox)); oy = Math.min(m, Math.max(-m, oy)); if (zoom === 1) ox = oy = 0; }
-  function scale(f, x = W / 2, y = H / 2) { const z = Math.min(9, Math.max(1, zoom * f)), k = z / zoom; ox = (x - W / 2) * (1 - k) + ox * k; oy = (y - H / 2) * (1 - k) + oy * k; zoom = z; hold(); again(); }
-  function pan(dx, dy) { ox += dx; oy += dy; hold(); again(); }
-  function face(az) { turned = (az % 360 + 360) % 360; again(); }
+  function scale(f, x = W / 2, y = H / 2) { trip = null; const z = Math.min(9, Math.max(1, zoom * f)), k = z / zoom; ox = (x - W / 2) * (1 - k) + ox * k; oy = (y - H / 2) * (1 - k) + oy * k; zoom = z; hold(); again(); }
+  function pan(dx, dy) { trip = null; ox += dx; oy += dy; hold(); again(); }
+  function face(az) { trip = null; turned = (az % 360 + 360) % 360; again(); }
   function twist(deg, x, y) {                                    // clockwise, around a point such as the middle of two fingers
     const a = deg * rad, c = Math.cos(a), s = Math.sin(a), dx = W / 2 + ox - x, dy = H / 2 + oy - y; ox = x + dx * c - dy * s - W / 2; oy = y + dx * s + dy * c - H / 2; hold(); face(turned + deg);
   }
-  function reset() { zoom = 1; ox = oy = 0; again(); }
+  function reset() { trip = null; zoom = 1; ox = oy = 0; again(); }
+  /* Glide to an object: zoomed in, in the middle, with its own direction at the bottom, as it stands when you face it. No object: back to the whole sky. */
+  let trip = null;
+  function glide(v, az, z, ms) {
+    if (!ms) { if (trip) Object.assign(trip, { v, az }); else { turned = az; zoom = z; ox = oy = 0; centre(v, 1, null); } return; }
+    const p = v && spot(v), me = trip = { v, az, t0: performance.now(), a: turned, z0: zoom, z, from: v ? [p.x, p.y] : [ox, oy] };
+    const step = now => {
+      if (trip !== me) return; const f = Math.min(1, Math.max(0, (now - me.t0) / ms)), e = f < .5 ? 2 * f * f : 1 - 2 * (1 - f) ** 2; let d = (me.az - me.a) % 360; if (d > 180) d -= 360; if (d < -180) d += 360;
+      turned = ((me.a + d * e) % 360 + 360) % 360; zoom = me.z0 * (me.z / me.z0) ** e; if (f === 1) { zoom = me.z; trip = null; }
+      if (me.v) centre(me.v, e, me.from); else { ox = me.from[0] * (1 - e); oy = me.from[1] * (1 - e); } hold(); if (last) draw(last); if (f < 1) requestAnimationFrame(step); else me.done?.();
+    }; requestAnimationFrame(step); return new Promise(k => me.done = k);
+  }
+  function centre(v, e, from) { ox = oy = 0; const p = spot(v), x = from ? from[0] + (W / 2 - from[0]) * e : W / 2, y = from ? from[1] + (H / 2 - from[1]) * e : H / 2; ox = x - p.x; oy = y - p.y; hold(); }
+  const at = (time, site) => { mat = Night.enu(time, site); };
   let due = false; const again = () => { if (last && !due) { due = true; requestAnimationFrame(() => { due = false; draw(last); }); } };
-  return { init, load, forNight, draw, resize, near, scale, pan, face, twist, reset, again, moon, mark, get zoom() { return zoom; }, get turned() { return turned; } };
+  return { init, load, forNight, draw, resize, near, scale, pan, face, twist, reset, glide, at, again, moon, mark, get zoom() { return zoom; }, get turned() { return turned; } };
 })(Night);

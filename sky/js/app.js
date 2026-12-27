@@ -106,11 +106,27 @@
     for (let a = 0; a < c.length; a++) for (let b = a + 1; b < c.length; b++) for (let d = b + 1; d < c.length; d++) { const q = Math.min(sep(c[a], c[b]), sep(c[a], c[d]), sep(c[b], c[d])); if (!best || q > best[0]) best = [q, c[a], c[b], c[d]]; }
     return best && best[0] > 25 ? `Align on ${best.slice(1).map((q, j) => (j === 2 ? 'and ' : '') + `<b>${esc(q.n)}</b> (${SHORT[way(q.az)]})`).join(', ')} at ${hm(t)}.` : `Fewer than three bright stars are well placed at ${hm(t)}.`;
   }
+  /* the object picked on the map: its name and two buttons above the map */
+  let follow = false; const CLOSE = 4;
+  function chosen(r, p) {
+    $('pick').classList.toggle('on', !!r); $('pick').inert = !r; if (!r) return; const s = r.best && r.o.v != null && r.best.q ? r.best.score.toFixed(1) + ' tonight' : '';
+    $('pick').dataset.k = r.o.k; $('pick').dataset.id = r.o.id; $('pk-n').textContent = label(r.o); $('pk-s').textContent = [s, p && p.alt > 0 ? `${Math.round(p.alt)}° high, ${SHORT[way(p.az)]}` : 'not up now'].filter(Boolean).join(' · ');
+    $('pk-zoom').textContent = follow ? 'Zoom out' : 'Zoom in'; $('pk-zoom').disabled = !(p && p.alt > 0);
+  }
+  function choose(id) { if (id !== picked) { const was = follow; follow = false; picked = id; map(); if (was) zoomTo(); } }
+  const ms = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450;
+  function wholeSky() { follow = false; if (ms()) SkyMap.glide(null, 180, 1, ms()).then(() => map()); else { SkyMap.reset(); SkyMap.face(180); } map(); }
+  function zoomTo() {
+    const r = byId[picked], p = r && altNow(r); if (!p || p.alt <= 0) return; const v = r.pos ? r.pos[idx()].v : r.v, z = Math.max(CLOSE, SkyMap.zoom); follow = true;
+    if (ms()) { SkyMap.glide(v, p.az, z, ms()).then(() => map()); chosen(r, p); } else { SkyMap.glide(v, p.az, z, 0); map(); }
+  }
   function map(t = time(), i = idx()) {
     const extra = picked && byId[picked] && !shown.includes(byId[picked]) ? [byId[picked]] : [];
     const mine = {}, cap = kind === 'all' && !$('find').value ? { p: 9, m: 4, n: 14, g: 12, c: 12 } : { p: 9, m: 20, n: 40, g: 40, c: 40 }, fame = r => (r.best?.score || 0) + (r.o.n ? 1.5 : 0) + (/^M\d/.test(r.o.id) ? 1 : 0);
     const objects = [...shown, ...extra].filter(r => r.spans.length ? upAt(r) || r.o.id === picked : r.o.id === picked).map(r => ({ id: r.o.id, k: r.o.k, v: r.pos ? r.pos[i].v : r.v, score: r.best?.score || 0, fame: fame(r), label: r.o.id === 'Moon' ? 'Moon' : r.o.n && r.o.n.length < 20 ? r.o.n : r.o.id, phase: night.phase })).sort((a, b) => b.fame - a.fame).filter(o => o.id === picked || (mine[o.k] = (mine[o.k] || 0) + 1) <= cap[o.k] * SkyMap.zoom ** 2).sort((a, b) => (b.k === 'p') - (a.k === 'p') || b.fame - a.fame);
-    const r = picked && byId[picked]; SkyMap.draw({ time: t, sun: night.sun[i], objects, picked, pal: P, site: site(), path: r && r.alt ? r.alt.map((alt, j) => ({ alt, az: r.az[j] })) : null });
+    const r = picked && byId[picked], p = r && r.alt && altNow(r); if (follow && !(p && p.alt > 0)) follow = false;
+    if (follow) { SkyMap.at(t, site()); SkyMap.glide(r.pos ? r.pos[i].v : r.v, p.az, SkyMap.zoom, 0); }
+    chosen(r, p); faced(); SkyMap.draw({ time: t, sun: night.sun[i], objects, picked, pal: P, site: site(), path: r && r.alt ? r.alt.map((alt, j) => ({ alt, az: r.az[j] })) : null });
   }
 
   function frame() {                                               // everything that changes with the night, the place or the telescope
@@ -193,7 +209,7 @@
     $('w-foot').innerHTML = `Each night gets 0 to 10 for faint galaxies and nebulae: clear sky first, then how much the Moon lights it up from ${esc(site().name)}, then wind. The Moon and planets stay good on any clear night. White on the bar is cloud, and the line under it is the Moon. Press a night to see what is out.${w ? kept(w) + ' ' + BY[w.by] : ''}`;
   }
   function go(to) {
-    tab = to; document.body.dataset.tab = to; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === to); $('week').hidden = to !== 'week'; $('main').hidden = $('sum').hidden = to === 'week'; scrollTo(0, 0);
+    tab = to; document.body.dataset.tab = to; for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === to); $('week').hidden = to !== 'week'; $('main').hidden = $('head').hidden = to === 'week'; scrollTo(0, 0);
     if (to === 'week') { $('title').textContent = 'Nights ahead'; week(); } else { frame(); SkyMap.resize(); map(); }
   }
   $('tabs').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.tab !== tab) go(b.dataset.tab); };
@@ -340,12 +356,13 @@
   if (Store.get('sky.red', false)) { document.documentElement.dataset.red = ''; $('red').setAttribute('aria-pressed', true); P = pal(); }
 
   const cv = $('map'), big = () => document.body.classList.contains('full');
-  function full(on) { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Close' : 'Full map'; SkyMap.reset(); SkyMap.resize(); map(); }
+  function full(on) { document.body.classList.toggle('full', on); $('full').textContent = on ? 'Close' : 'Full map'; const keep = follow, z = SkyMap.zoom; SkyMap.reset(); SkyMap.resize(); if (keep) { const r = byId[picked]; SkyMap.at(time(), site()); SkyMap.glide(r.pos ? r.pos[idx()].v : r.v, altNow(r).az, z, 0); } map(); }
   $('full').onclick = () => full(!big()); addEventListener('keydown', e => e.key === 'Escape' && big() && !$('sheet').open && full(false));
-  const faced = () => { $('face').textContent = 'Facing ' + WAYS[way(SkyMap.turned)][0]; $('level').hidden = Math.abs(SkyMap.turned - 180) < 1; };      // the direction at the bottom of the map
-  $('face').onclick = () => { SkyMap.face((Math.floor(SkyMap.turned / 90 + .01) + 1) * 90); faced(); };
-  $('level').onclick = () => { SkyMap.face(180); faced(); };
-  $('in').onclick = () => { SkyMap.scale(1.5); map(); }; $('out').onclick = () => { SkyMap.scale(1 / 1.5); map(); };
+  const loose = () => { if (follow) { follow = false; $('pk-zoom').textContent = 'Zoom in'; } };      // once you move the map yourself, it stops following the object
+  const faced = () => { $('face').textContent = 'Facing ' + WAYS[way(SkyMap.turned)][0]; const far = SkyMap.zoom > 1.02; $('level').hidden = !far && Math.abs(SkyMap.turned - 180) < 1; $('level').textContent = far ? 'Whole sky' : 'Straighten'; };      // the direction at the bottom of the map
+  $('face').onclick = () => { loose(); SkyMap.face((Math.floor(SkyMap.turned / 90 + .01) + 1) * 90); faced(); };
+  $('level').onclick = wholeSky; $('pk-zoom').onclick = () => follow ? wholeSky() : zoomTo(); $('pk-more').onclick = () => sheet(picked);
+  $('in').onclick = () => { loose(); SkyMap.scale(1.5); map(); }; $('out').onclick = () => { loose(); SkyMap.scale(1 / 1.5); map(); };
   const pts = new Map(); let moved = 0, slack = 0;                  // slack: how far two fingers must turn before the map does
   let turnBy = 0; cv.addEventListener('touchstart', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });      // two fingers turn the map, one still scrolls the page
   cv.addEventListener('touchmove', e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
@@ -356,14 +373,14 @@
     const other = pts.size === 2 && [...pts].find(([k]) => k !== e.pointerId)[1];
     if (other) {
       let d = (Math.atan2(b[1] - other[1], b[0] - other[0]) - Math.atan2(a[1] - other[1], a[0] - other[0])) * 180 / Math.PI; d -= 360 * Math.round(d / 360);
-      if (slack > 0) { turnBy += d; if (Math.abs(turnBy) > slack) { slack = 0; turnBy = 0; } } else { SkyMap.twist(d, (b[0] + other[0]) / 2, (b[1] + other[1]) / 2); faced(); }
+      if (slack > 0) { turnBy += d; if (Math.abs(turnBy) > slack) { slack = 0; turnBy = 0; } } else { loose(); SkyMap.twist(d, (b[0] + other[0]) / 2, (b[1] + other[1]) / 2); faced(); }
     } else turnBy = 0;
-    if (big()) { const o = [...pts].find(([k]) => k !== e.pointerId); if (o) { const q = o[1], d0 = Math.hypot(a[0] - q[0], a[1] - q[1]), d1 = Math.hypot(b[0] - q[0], b[1] - q[1]); if (d0 > 10) SkyMap.scale(d1 / d0, (b[0] + q[0]) / 2, (b[1] + q[1]) / 2); SkyMap.pan((b[0] - a[0]) / 2, (b[1] - a[1]) / 2); } else SkyMap.pan(b[0] - a[0], b[1] - a[1]); }
+    if (big() && moved > 9) { loose(); const o = [...pts].find(([k]) => k !== e.pointerId); if (o) { const q = o[1], d0 = Math.hypot(a[0] - q[0], a[1] - q[1]), d1 = Math.hypot(b[0] - q[0], b[1] - q[1]); if (d0 > 10) SkyMap.scale(d1 / d0, (b[0] + q[0]) / 2, (b[1] + q[1]) / 2), faced(); SkyMap.pan((b[0] - a[0]) / 2, (b[1] - a[1]) / 2); } else SkyMap.pan(b[0] - a[0], b[1] - a[1]); }
     pts.set(e.pointerId, b);
   });
-  cv.addEventListener('pointerup', e => { const n = pts.size; pts.delete(e.pointerId); if (big() && moved > 9) map(); if (n === 1 && moved < 9) { const id = SkyMap.near(...xy(e)); if (id) sheet(id); else if (picked) { picked = null; map(); } } });
+  cv.addEventListener('pointerup', e => { const n = pts.size; pts.delete(e.pointerId); if (big() && moved > 9) map(); if (n === 1 && moved < 9) { const id = SkyMap.near(...xy(e)); if (id) choose(id); else if (picked) { picked = null; if (follow) wholeSky(); else map(); } } });
   cv.addEventListener('pointercancel', e => pts.delete(e.pointerId));
-  cv.addEventListener('wheel', e => { if (big()) { e.preventDefault(); SkyMap.scale(Math.exp(-e.deltaY / 400), ...xy(e)); } }, { passive: false });
+  cv.addEventListener('wheel', e => { if (big()) { e.preventDefault(); loose(); SkyMap.scale(Math.exp(-e.deltaY / 400), ...xy(e)); } }, { passive: false });
 
   /* ---------- start ---------- */
   let starList, names = {};

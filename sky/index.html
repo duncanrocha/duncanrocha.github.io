@@ -15,7 +15,10 @@
   <button id="red" aria-pressed="false">Red light</button><button id="open-set">Settings</button>
 </header>
 <nav id="tabs" aria-label="View"><button data-tab="sky" aria-pressed="true">Sky</button><button data-tab="week" aria-pressed="false">Week ahead</button></nav>
-<p id="sum" aria-live="polite">Working out tonight's sky…</p>
+<div id="head">
+  <p id="sum" aria-live="polite">Working out tonight's sky…</p>
+  <div id="pick" inert><div><b id="pk-n"></b><span id="pk-s"></span></div><button id="pk-zoom">Zoom in</button><button id="pk-more">Details</button></div>
+</div>
 <main id="main">
   <section id="sky" aria-label="Sky map">
     <canvas id="map" role="img" aria-label="Map of the sky at the chosen time. The list has the same objects."></canvas>
