@@ -113,7 +113,7 @@ const SkyMap = (Night => {
     }
     let count = 0; const room = (R < 200 ? 11 : 18) * zoom ** 1.3;
     for (const [o, p] of seen.sort((a, b) => (b[0].id === s.picked) - (a[0].id === s.picked))) if (o.k === 'p' || o.id === s.picked || count < room) { if (label(o.label, p.x, p.y, `600 ${o.k === 'p' ? 13 : 12}px ${P.font}`, o.id === 'Moon' ? P.moon : P[o.k], 1, o.k === 'p' ? 10 : 8, o.id === s.picked) && o.k !== 'p') count++; }
-    if (dim > .3) for (const q of stars) { if (!q.n || q.mag > .7 + 1.1 * zoom ** .8) continue; const p = spot(q.v); if (on(p) && p.u > .05) label(q.n, p.x, p.y, `400 11.5px ${P.font}`, P.soft, .9, 6); }
+    if (dim > .3) for (const q of stars) { if (!q.n || q.mag > .7 + 1.1 * zoom ** .8 || s.picked === 'star:' + q.n) continue; const p = spot(q.v); if (on(p) && p.u > .05) label(q.n, p.x, p.y, `400 11.5px ${P.font}`, P.soft, .9, 6); }
     for (const q of cons) { if (q.rank > (zoom > 1.6 ? 3 : 1)) continue; const p = spot(q.v); if (on(p) && p.u > .12) label(q.n, p.x, p.y, `italic 400 11.5px ${P.font}`, P.line2, .85); }
     c.restore();
     c.strokeStyle = P.rim; c.lineWidth = 1.5; c.beginPath(); c.arc(mid.x, mid.y, big, 0, TAU); c.stroke();
