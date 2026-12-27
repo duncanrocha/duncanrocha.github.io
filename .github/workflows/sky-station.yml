@@ -1,0 +1,29 @@
+name: Refresh the space station on the sky page
+on:
+  schedule:
+    # Every day at 10:23 UTC, well before the website's own update
+    - cron: "23 10 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: site
+  cancel-in-progress: false
+jobs:
+  station:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: master
+      - name: Read the newest orbit from CelesTrak
+        run: python3 sky/tools/iss.py sky/data/iss.json
+      - name: Put them online
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sky/data/iss.json
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -m "Refresh the space station's orbit"
+          git push || { git pull --rebase && git push; }
